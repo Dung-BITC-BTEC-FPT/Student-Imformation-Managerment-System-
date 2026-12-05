@@ -1,0 +1,48 @@
+@model StudentInput
+@{
+    var title = Model.IsEditing ? "Edit student" : "Register a student";
+    ViewData["Title"] = title;
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Student list</a><h1>@title</h1></div>
+</header>
+<form asp-action="@(Model.IsEditing ? "Edit" : "Create")" asp-route-id="@(Model.IsEditing ? Model.Id : null)" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <div class="field">
+            <label asp-for="Id"></label><input asp-for="Id" readonly="@Model.IsEditing" required maxlength="24" />
+            <span asp-validation-for="Id" class="validation"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Name"></label><input asp-for="Name" required maxlength="120" />
+            <span asp-validation-for="Name" class="validation"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Email"></label><input asp-for="Email" type="email" required maxlength="256" />
+            <span asp-validation-for="Email" class="validation"></span>
+        </div>
+        <div class="field">
+            <label asp-for="BirthDate"></label><input asp-for="BirthDate" type="date" asp-format="{0:yyyy-MM-dd}" required />
+            <span asp-validation-for="BirthDate" class="validation"></span>
+        </div>
+        <div class="field"><label asp-for="Gender"></label><select asp-for="Gender" asp-items="Html.GetEnumSelectList<Sims.Academics.ProfileGender>()"></select></div>
+    </div>
+    <div class="field">
+        <label asp-for="ProgramCode"></label>
+        <select asp-for="ProgramCode" required>
+            <option value="">Select a program</option>
+            @foreach (var program in Model.Programs) { <option value="@program.Code">@program.Name</option> }
+        </select>
+        <span asp-validation-for="ProgramCode" class="validation"></span>
+    </div>
+    <div class="field">
+        <label asp-for="AcademicRecord"></label>
+        <textarea asp-for="AcademicRecord" rows="4" maxlength="2000"></textarea>
+        <span asp-validation-for="AcademicRecord" class="validation"></span>
+    </div>
+    <div class="check"><input asp-for="IsActive" /><label asp-for="IsActive"></label></div>
+    <div class="form-actions">
+        <button class="button primary" type="submit">Save student record</button>
+        <a class="button secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

@@ -1,0 +1,85 @@
+@model TimetablePage
+@{
+    var admin = User.IsInRole(Roles.Administrator);
+    var groupId = ViewData["ClassId"] as Guid?;
+    var sectionId = ViewData["SectionId"] as Guid?;
+    var classNames = (IReadOnlyDictionary<Guid, string>?)ViewData["ClassNames"];
+    var origin = ViewData["Origin"] as string;
+    var facultyId = ViewData["FacultyId"] as string;
+    var facultyNames = (IReadOnlyDictionary<string, string>?)ViewData["FacultyNames"];
+    ViewData["TimetableView"] = Model.Month is null ? null : "month";
+    ViewData["Title"] = Model.Month is not null || ViewContext.RouteData.Values["action"]?.ToString() == "Calendar"
+        ? admin ? "Timetable" : "My Timetable" : admin ? "Schedule List" : "My Weekly Schedule";
+}
+<header class="page-heading">
+    <div>@if (ViewData["ContextBack"] is string back) { <a class="back" href="@back">Back to Class Workspace</a> }<h1>@ViewData["Title"]</h1><p class="intro">Recurring weekly lessons in campus local time.</p></div>
+    @if (admin) { <a class="button primary" asp-action="CreateSchedule" asp-route-term="@Model.Selection.Selected?.Code" asp-route-classId="@groupId" asp-route-sectionId="@sectionId" asp-route-facultyId="@facultyId" asp-route-origin="@origin" asp-route-view="@ViewData["TimetableView"]" asp-route-date="@Model.Month?.Selected.ToString("yyyy-MM-dd")">Create schedule</a> }
+</header>
+<section class="panel table-panel" aria-label="Term schedule">
+    <div class="calendar-toolbar">
+        @if (!admin) { <partial name="_TermSelector" model="Model.Selection" /> }
+        else
+        {
+            <form asp-action="Index" method="get" class="search filter-controls" data-term-class-filter>
+                @if (origin is not null) { <input type="hidden" name="origin" value="@origin" /> }
+                @if (Model.Month is not null) { <input type="hidden" name="view" value="month" /><input type="hidden" name="date" value="@Model.Month.Selected.ToString("yyyy-MM-dd")" /> }
+                <div class="field"><label for="schedule-term">Term</label><select name="term" id="schedule-term">@foreach (var item in Model.Selection.Terms) { <option value="@item.Code" selected="@(item.Code == Model.Selection.Selected?.Code)">@item.Name</option> }</select></div>
+                <div class="field"><label for="schedule-class">Class</label><select name="classId" id="schedule-class"><option value="">All classes</option>@foreach (var item in (IReadOnlyList<Sims.Academics.StudentClass>?)ViewData["Classes"] ?? []) { <option value="@item.Id" selected="@(item.Id == groupId)">@item.Code</option> }</select></div>
+                <div class="field"><label for="schedule-section">Subject</label><select name="sectionId" id="schedule-section"><option value="">All subjects</option>@foreach (var item in (IReadOnlyList<Sims.Academics.Section>?)ViewData["Sections"] ?? []) { <option value="@item.Id" selected="@(item.Id == sectionId)">@item.Code</option> }</select></div>
+                <div class="field"><label for="schedule-faculty">Teacher</label><select name="facultyId" id="schedule-faculty"><option value="">All faculty</option>@foreach (var item in (IReadOnlyList<FacultyOption>?)ViewData["Faculty"] ?? []) { <option value="@item.Id" selected="@(item.Id == facultyId)">@item.Name</option> }</select></div>
+                <button class="button secondary">Apply filters</button>
+            </form>
+        }
+        @if (Model.Selection.Selected is { } term)
+        {
+            <nav class="segmented" aria-label="Timetable view">
+                <a asp-action="Index" asp-route-term="@term.Code" asp-route-classId="@groupId" asp-route-sectionId="@sectionId" asp-route-facultyId="@facultyId" asp-route-origin="@origin" aria-current="@(Model.Month is null ? "page" : null)">Week</a>
+                <a asp-action="Index" asp-route-term="@term.Code" asp-route-classId="@groupId" asp-route-sectionId="@sectionId" asp-route-facultyId="@facultyId" asp-route-origin="@origin" asp-route-view="month" aria-current="@(Model.Month is not null ? "page" : null)">Month</a>
+            </nav>
+        }
+    </div>
+    @if (Model.Month is not null)
+    {
+        <partial name="_Month" model="Model" />
+    }
+    else if (Model.Entries.Count == 0)
+    {
+        <p class="empty">No scheduled meetings for this term.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Timetable entries">
+            <table class="timetable">
+                <thead><tr><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Course</th><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Room</th>@if (admin) { <th scope="col">Teacher</th><th scope="col">Actions</th> }</tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Entries)
+                    {
+                        <tr>
+                            <td>@item.Meeting.Day</td>
+                            <td>@item.Meeting.Start.ToString("HH:mm")–@item.Meeting.End.ToString("HH:mm")</td>
+                            <td>@item.Section.CourseName</td>
+                            <td>@(classNames?.GetValueOrDefault(item.Section.Section.ClassId) ?? item.Section.Section.ClassCode)</td>
+                            <td>
+                                @if (admin)
+                                {
+                                    <a asp-controller="Sections" asp-action="Details" asp-route-id="@item.Section.Section.Id">@item.Section.Section.Code</a>
+                                }
+                                else
+                                {
+                                    @item.Section.Section.Code
+                                }
+                            </td>
+                            <td>@item.Meeting.Room</td>
+                            @if (admin)
+                            {
+                                <td>@(facultyNames?.GetValueOrDefault(item.Section.Section.FacultyId) ?? "Unavailable")</td>
+                                <td class="form-actions"><a class="button secondary" asp-action="Meeting" asp-route-id="@item.Meeting.SectionId" asp-route-meetingId="@item.Meeting.Id" asp-route-facultyId="@facultyId" asp-route-origin="@origin">Edit</a>
+                                    <form asp-action="RemoveMeeting" asp-route-id="@item.Meeting.SectionId" asp-route-facultyId="@facultyId" asp-route-origin="@origin" method="post" data-confirm="Remove this weekly lesson?"><input type="hidden" name="meetingId" value="@item.Meeting.Id" /><button class="button danger-outline">Remove</button></form></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

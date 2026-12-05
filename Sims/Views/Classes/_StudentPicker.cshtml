@@ -1,0 +1,21 @@
+@model StudentPicker
+<fieldset class="fields" data-student-picker data-picker-url="@Url.Action("EligibleStudents", "Classes")" data-program="@Model.Program" data-term="@Model.Term">
+    <legend>Choose students</legend>
+    <div class="search-controls"><label for="picker-query">Search eligible students</label><input type="search" id="picker-query" />
+        <button type="button" class="button secondary" data-picker-search>Search</button></div>
+    <p data-picker-status role="status">Select a program and term to see eligible students.</p>
+    <div class="form-actions">
+        <button type="button" class="button secondary" data-picker-select-visible disabled>Select all visible students</button>
+        <button type="button" class="button secondary" data-picker-clear disabled>Clear selection</button>
+    </div>
+    <div class="fields" data-picker-choices></div>
+    <div class="form-actions"><button type="button" class="button secondary" data-picker-previous disabled>Previous</button>
+        <button type="button" class="button secondary" data-picker-next disabled>Next</button></div>
+    <p data-picker-count role="status">@Model.Selected.Count selected</p>
+    <div data-picker-selection role="group" aria-label="Selected students">
+        @foreach (var student in Model.Selected)
+        {
+            <label class="check" data-selected-student data-label="@student.Name"><input type="checkbox" name="StudentIds" checked value="@student.Id" /> @student.Id · @student.Name</label>
+        }
+    </div>
+</fieldset>

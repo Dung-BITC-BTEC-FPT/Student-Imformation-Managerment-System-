@@ -1,0 +1,13 @@
+@model RecordDeletion
+@{
+    ViewData["Title"] = $"Delete {Model.Type}";
+}
+<header class="page-heading"><h1>@ViewData["Title"]</h1></header>
+<section class="panel profile" aria-label="Confirm record deletion">
+    <p>Permanently delete <strong>@Model.Label</strong>?</p>
+    <p>@Model.Requirement</p>
+    <form asp-action="@Model.Action" asp-route-id="@Model.Id" method="post" class="form-actions section-field">
+        <a class="button secondary" href="@Model.CancelUrl">Cancel</a>
+        <button type="submit" class="button danger">Permanently delete</button>
+    </form>
+</section>

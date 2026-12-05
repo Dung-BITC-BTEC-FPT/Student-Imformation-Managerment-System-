@@ -1,0 +1,18 @@
+@model ClassPage
+@{
+    var group = Model.Workspace.Group;
+    ViewData["Title"] = "Add Students";
+}
+<header class="page-heading"><div><h1>Add Students</h1><p class="intro">@group.Code · @group.Name · @Model.Workspace.Program · @Model.Workspace.Term</p></div></header>
+<partial name="_SetupSteps" model="@(new SetupIndicator(2, group.Id, group.TermCode))" />
+<form class="panel fields record-form" method="post" asp-action="AddStudents" asp-route-id="@group.Id" asp-route-setup="true">
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <p>Current students: <strong>@Model.Workspace.StudentCount</strong></p>
+    <partial name="_StudentPicker" model="@((StudentPicker?)ViewData["Picker"] ?? new StudentPicker(group.ProgramCode, group.TermCode, []))" />
+    <div class="form-actions">
+        <a class="button secondary" asp-action="Edit" asp-route-id="@group.Id" asp-route-setup="true">Back</a>
+        <button class="button primary" name="submit" value="continue">Save &amp; Continue</button>
+        <button class="button secondary" name="submit" value="exit">Save &amp; Exit</button>
+        <a class="button secondary" asp-controller="Sections" asp-action="Create" asp-route-classId="@group.Id" asp-route-term="@group.TermCode" asp-route-setup="true">@(Model.Workspace.StudentCount == 0 ? "Add Later" : "Continue to Subjects")</a>
+    </div>
+</form>

@@ -1,0 +1,62 @@
+@model CourseList
+@{
+    ViewData["Title"] = "Course Catalog";
+    var setupClass = (Sims.Academics.StudentClass?)ViewData["SetupClass"];
+    var setup = ViewData["Setup"] is true;
+    var admin = User.IsInRole(Roles.Administrator);
+    var pager = new Pager(Model.Page.Number,
+        Model.Page.HasPrevious ? Url.Action("Index", new { q = Model.Query, program = Model.Filters.Program, isActive = Model.Filters.IsActive, setupClassId = setupClass?.Id, setup, page = Model.Page.Number - 1 }) : null,
+        Model.Page.HasNext ? Url.Action("Index", new { q = Model.Query, program = Model.Filters.Program, isActive = Model.Filters.IsActive, setupClassId = setupClass?.Id, setup, page = Model.Page.Number + 1 }) : null);
+}
+<header class="page-heading">
+    <div>
+        @if (setupClass is not null) { <a class="back" asp-controller="Sections" asp-action="Create" asp-route-classId="@setupClass.Id" asp-route-term="@setupClass.TermCode" asp-route-setup="@setup">Back to Subjects &amp; Teachers</a> }
+        <h1>Course Catalog</h1><p class="intro">@(admin ? "Manage the university's course catalog." : "Browse open courses.")</p>
+    </div>
+    @if (admin) { <a class="button primary" asp-action="Create" asp-route-setupClassId="@setupClass?.Id" asp-route-setup="@setup"><partial name="_Icon" model="@("plus")" />Add a course</a> }
+</header>
+<section class="panel table-panel" aria-label="Course catalog">
+    <form class="search" role="search" asp-action="Index" method="get">
+        @if (setupClass is not null) { <input type="hidden" name="setupClassId" value="@setupClass.Id" /><input type="hidden" name="setup" value="@setup" /> }
+        <label for="course-query">Find courses</label>
+        <div class="search-controls">
+            <div class="input-icon">
+                <partial name="_Icon" model="@("search")" />
+                <input id="course-query" name="q" type="search" value="@Model.Query" placeholder="Course code or name" />
+            </div>
+            <button class="button secondary" type="submit">Search</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Query) || !string.IsNullOrWhiteSpace(Model.Filters.Program) || Model.Filters.IsActive.HasValue) { <a asp-action="Index">Clear filters</a> }
+        </div>
+        @if (admin) { <partial name="_ManagementFilters" model="Model.Filters" /> }
+    </form>
+    @if (Model.Page.Items.Count == 0)
+    {
+        <p class="empty">No matching courses.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Course list">
+            <table>
+                <thead><tr><th scope="col">Course code</th><th scope="col">Course name</th><th scope="col">Academic program</th>
+                    @if (admin) { <th scope="col">Status</th><th scope="col">Actions</th> }
+                </tr></thead>
+                <tbody>
+                    @foreach (var course in Model.Page.Items)
+                    {
+                        <tr>
+                            <td>@if (admin) { <a asp-action="Details" asp-route-id="@course.Code">@course.Code</a> } else { @course.Code }</td>
+                            <td>@course.Title</td>
+                            <td>@Model.Filters.Programs.GetValueOrDefault(course.ProgramCode, course.ProgramCode)</td>
+                            @if (admin)
+                            {
+                                <td><span class="state @(course.IsActive ? "active" : "")">@(course.IsActive ? "Open" : "Closed")</span></td>
+                                <td><a asp-action="Edit" asp-route-id="@course.Code" aria-label="Edit course @course.Code">Edit</a></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Create accounts from CSV";
+}
+<header class="page-heading"><div><a class="back" asp-action="Index">User accounts</a><h1>Create accounts from CSV</h1></div></header>
+<section class="panel profile" aria-label="Account import">
+    <p>Provide the Student ID or Faculty ID of the profile to link. SIMS generates each temporary password.</p>
+    <form class="section-field" asp-action="PreviewBulk" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <label for="account-import">Account CSV file</label>
+        <input id="account-import" type="file" name="file" accept=".csv,text/csv" required />
+        <div class="form-actions">
+            <button class="button primary" type="submit">Check file</button>
+            <a class="button secondary" asp-action="AccountTemplate">Download account template</a>
+        </div>
+    </form>
+</section>

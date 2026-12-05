@@ -1,0 +1,54 @@
+@model AssessmentGrades
+@{
+    ViewData["Title"] = "Assignment Grades";
+    var filters = new AssessmentList([], Model.Available, Model.Term, Model.Group, Model.Course, Model.Query, false, false, default);
+    string? PageLink(int page) => Url.Action("Grades", new { Model.Term, Model.Group, Model.Course, Model.AssignmentId, q = Model.Query, page });
+    var pager = new Pager(Model.Page, Model.Page > 1 ? PageLink(Model.Page - 1) : null, Model.HasNext ? PageLink(Model.Page + 1) : null);
+}
+<header class="page-heading"><div><h1>Assignment Grades</h1></div></header>
+<section class="panel table-panel" aria-label="Grade management">
+    <details open data-responsive-filters><summary class="filter-toggle">Filter Grades</summary>
+    <form method="get" asp-action="Grades" class="search assessment-search">
+        <partial name="_AssessmentFilters" model="filters" />
+        <div class="assessment-filter-extra">
+            <div class="field"><label for="grade-assignment">Assignment</label><select id="grade-assignment" name="assignmentId">
+                <option value="">All assignments</option>
+                @foreach (var item in Model.Available.OrderBy(item => item.Assignment.Title))
+                {
+                    <option value="@item.Assignment.Id" selected="@(item.Assignment.Id == Model.AssignmentId)">@item.Assignment.Title · @item.Section.ClassCode</option>
+                }
+            </select></div>
+            <div class="form-actions"><button class="button secondary">Apply Filters</button><a class="button secondary" asp-action="Grades">Clear</a>
+                @if (User.IsInRole(Roles.Administrator))
+                {
+                    <a class="button primary" asp-action="Grades" asp-route-term="@Model.Term" asp-route-group="@Model.Group" asp-route-course="@Model.Course"
+                        asp-route-assignmentId="@Model.AssignmentId" asp-route-q="@Model.Query" asp-route-export="true">Export CSV</a>
+                }
+            </div>
+        </div>
+    </form>
+    </details>
+    @if (Model.Items.Count == 0) { <p class="empty">No grades match these filters.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assignment grades table">
+            <table class="assessment-table">
+                <thead><tr><th scope="col">Student</th><th scope="col">Assignment</th><th scope="col">Score</th><th scope="col">Updated (UTC+7)</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    <tr>
+                        <td>@row.Student.Name<small class="cell-detail">@row.Student.Id</small></td>
+                        <td><a asp-action="Details" asp-route-id="@row.Assignment.Id">@row.Assignment.Title</a><small class="cell-detail">@row.Section.ClassCode · @row.Section.CourseCode · @row.Section.TermCode</small></td>
+                        <td class="date-value">@row.Grade.Score.ToString("0.##") / @row.Assignment.MaxScore.ToString("0.##")</td>
+                        <td class="date-value">@BusinessTime.Display(row.Grade.GradedAtUtc)</td>
+                        <td><div class="form-actions"><a asp-action="Grade" asp-route-id="@row.Assignment.Id" asp-route-submission="@row.Submission.Id">Edit</a>
+                            <a asp-action="History" asp-route-id="@row.Grade.Id">History</a></div></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

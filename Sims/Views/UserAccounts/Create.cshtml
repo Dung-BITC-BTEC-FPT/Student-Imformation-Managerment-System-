@@ -1,0 +1,32 @@
+@model UserAccountInput
+@{
+    ViewData["Title"] = "Create user account";
+}
+<header class="page-heading"><div><a asp-action="Index" class="back">User accounts</a><h1>Create user account</h1></div></header>
+<form asp-action="Create" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="field"><label asp-for="FullName"></label><input asp-for="FullName" required maxlength="120" /></div>
+    <div class="field"><label asp-for="Email"></label><input asp-for="Email" type="email" required maxlength="256" /></div>
+    <div class="field">
+        <label asp-for="Role"></label>
+        <select asp-for="Role" required>
+            <option value="">Choose a role</option>
+            <option value="@Roles.Student">Student</option>
+            <option value="@Roles.Faculty">Faculty</option>
+        </select>
+    </div>
+    <input asp-for="StudentId" type="hidden" />
+    <input asp-for="FacultyId" type="hidden" />
+    <fieldset class="field profile-picker">
+        <legend>Link a profile</legend>
+        @if (!string.IsNullOrWhiteSpace(Model.StudentId)) { <p>Selected student <strong>@Model.StudentId</strong></p> }
+        @if (!string.IsNullOrWhiteSpace(Model.FacultyId)) { <p>Selected faculty profile <strong>@Model.FacultyId</strong></p> }
+        <div class="form-actions">
+            <a class="button secondary" asp-action="PickStudent">Find an unlinked student</a>
+            <a class="button secondary" asp-controller="Faculty" asp-action="Index" asp-route-pick="true">Find an unlinked faculty profile</a>
+        </div>
+    </fieldset>
+    <div class="form-actions">
+        <button type="submit" class="button primary">Create account</button><a asp-action="Index" class="button secondary">Cancel</a>
+    </div>
+</form>

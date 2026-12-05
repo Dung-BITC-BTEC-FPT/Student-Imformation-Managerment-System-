@@ -1,0 +1,47 @@
+@model Sims.Academics.AttendanceSheet
+@{
+    ViewData["Title"] = "Mark Attendance";
+    var entry = Model.Lesson.Entry;
+    var date = Model.Lesson.Date.ToString("yyyy-MM-dd");
+    var statuses = Enum.GetValues<Sims.Academics.AttendanceStatus>();
+}
+<header class="page-heading">
+    <div>
+        <a class="back" asp-action="Index" asp-route-term="@entry.Section.Section.TermCode" asp-route-date="@date">Attendance</a>
+        <h1>@entry.Section.CourseName</h1>
+        <p class="intro">@entry.Section.Section.ClassCode · @Model.Lesson.Date.ToString("ddd, dd MMM yyyy") · @entry.Meeting.Start.ToString("HH:mm")–@entry.Meeting.End.ToString("HH:mm")</p>
+    </div>
+</header>
+<form method="post" asp-action="Save" asp-route-id="@entry.Meeting.Id" class="panel table-panel" data-attendance-form>
+    <input type="hidden" name="date" value="@date" />
+    <input type="hidden" name="revision" value="@Model.Revision" />
+    @if (Model.Students.Count == 0)
+    {
+        <p class="empty">This class has no students on the roster.</p>
+    }
+    else
+    {
+        <div class="section-heading"><h2>Class Roster <span class="cell-meta">(@Model.Students.Count)</span></h2>
+            <button type="button" class="button secondary" data-mark-unset-present hidden>Mark Unset as Present</button></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Mark attendance">
+            <table class="list-table">
+                <thead><tr><th scope="col">Student ID</th><th scope="col">Full Name</th><th scope="col">Attendance</th></tr></thead>
+                <tbody>
+                @for (var index = 0; index < Model.Students.Count; index++)
+                {
+                    var row = Model.Students[index];
+                    <tr><td>@row.Student.Id</td><td>@row.Student.Name</td><td>
+                        <input type="hidden" name="marks[@index].StudentId" value="@row.Student.Id" />
+                        <select name="marks[@index].Status" aria-label="Attendance for @row.Student.Name" required data-attendance-status>
+                            <option value="">Select status</option>
+                            @foreach (var status in statuses)
+                            { <option value="@status" selected="@(row.Status == status)">@status</option> }
+                        </select>
+                    </td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="section-heading"><button class="button primary">Save Attendance</button></div>
+    }
+</form>

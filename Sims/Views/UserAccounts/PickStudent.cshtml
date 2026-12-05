@@ -1,0 +1,42 @@
+@model UnlinkedStudentList
+@{
+    ViewData["Title"] = "Choose a Student Profile";
+    var pager = new Pager(Model.Page.Number,
+        Model.Page.HasPrevious ? Url.Action("PickStudent", new { q = Model.Query, page = Model.Page.Number - 1 }) : null,
+        Model.Page.HasNext ? Url.Action("PickStudent", new { q = Model.Query, page = Model.Page.Number + 1 }) : null);
+}
+<header class="page-heading">
+    <div><h1>@ViewData["Title"]</h1><p class="intro">Select a student profile that has no linked account.</p></div>
+    <a class="button secondary" asp-action="Create" asp-route-role="@Roles.Student">Back to Create Account</a>
+</header>
+<section class="panel table-panel" aria-label="Unlinked students">
+    <form class="search" asp-action="PickStudent" method="get" role="search">
+        <label for="unlinked-query">Search by student ID, name or email</label>
+        <div class="search-controls">
+            <input id="unlinked-query" name="q" value="@Model.Query" type="search" />
+            <button class="button secondary" type="submit">Search</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Query)) { <a class="button secondary" asp-action="PickStudent">Clear</a> }
+        </div>
+    </form>
+    @if (Model.Page.Items.Count == 0)
+    {
+        <p class="empty">No matching unlinked students on this page.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Student choices">
+            <table><thead><tr><th scope="col">Student ID</th><th scope="col">Full Name</th><th scope="col">Email</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var student in Model.Page.Items)
+                {
+                    <tr>
+                        <td class="list-cell-id">@student.Id</td><td>@student.Name</td><td>@student.Email</td>
+                        <td><a class="button secondary" asp-action="Create" asp-route-studentId="@student.Id"
+                               aria-label="Select Student @student.Name (@student.Id)">Select Student</a></td>
+                    </tr>
+                }
+            </tbody></table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

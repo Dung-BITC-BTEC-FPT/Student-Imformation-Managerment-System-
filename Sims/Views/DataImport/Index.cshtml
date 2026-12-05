@@ -1,0 +1,18 @@
+@{
+    ViewData["Title"] = "Import data";
+}
+<header class="page-heading"><div><h1>Import data</h1><p class="intro">Validate and import student profiles in CSV format.</p></div></header>
+<partial name="_DataTransferNavigation" />
+<section class="panel profile" aria-labelledby="import-title">
+    <h2 id="import-title">Import students</h2>
+    <p class="intro">Use the template with dates in YYYY-MM-DD format. Review the results before saving.</p>
+    <form asp-action="Preview" method="post" enctype="multipart/form-data" class="section-field">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <label for="student-import">Student CSV file</label>
+        <input id="student-import" name="file" type="file" accept=".csv,text/csv" required />
+        <div class="form-actions"><button class="button primary" type="submit">Check file</button>
+            <a asp-action="StudentTemplate" class="button secondary">Download student template</a>
+        </div>
+    </form>
+</section>
+

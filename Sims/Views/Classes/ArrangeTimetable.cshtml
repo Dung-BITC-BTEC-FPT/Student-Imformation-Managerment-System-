@@ -1,0 +1,41 @@
+@model ClassPage
+@{
+    var info = Model.Workspace;
+    var group = info.Group;
+    ViewData["Title"] = "Arrange Timetable";
+}
+<header class="page-heading"><div><h1>Arrange Timetable</h1><p class="intro">@group.Code · @group.Name · @info.Term</p></div></header>
+<partial name="_SetupSteps" model="@(new SetupIndicator(4, group.Id, Model.TermCode))" />
+<section class="panel table-panel" aria-label="Subject schedules">
+    @if (info.Subjects.Count == 0)
+    {
+        <p class="empty">Assign subjects and teachers before scheduling lessons.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Subject schedule table">
+            <table>
+                <thead><tr><th scope="col">Subject</th><th scope="col">Teacher</th><th scope="col">Scheduled Lessons</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var subject in info.Subjects)
+                {
+                    <tr>
+                        <td>@subject.Course</td><td>@(subject.Teacher?.Name ?? "Unavailable")</td><td>@subject.Lessons.Count</td>
+                        <td class="form-actions">
+                            <a asp-controller="Timetable" asp-action="CreateSchedule" asp-route-term="@Model.TermCode" asp-route-classId="@group.Id" asp-route-sectionId="@subject.Section.Id" asp-route-origin="setup">Add Schedule</a>
+                            @if (subject.Lessons.Count > 0)
+                            {
+                                <a asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.TermCode" asp-route-classId="@group.Id" asp-route-sectionId="@subject.Section.Id" asp-route-origin="setup">Manage Schedule</a>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="table-title form-actions">
+        <a class="button secondary" asp-controller="Sections" asp-action="Create" asp-route-classId="@group.Id" asp-route-term="@Model.TermCode" asp-route-setup="true">Back</a>
+        <a class="button @(info.Progress.Timetable ? "primary" : "secondary")" asp-action="Details" asp-route-id="@group.Id" asp-route-term="@Model.TermCode">@(info.Progress.NextStep is null ? "Finish Setup" : "Complete Later")</a>
+    </div>
+</section>

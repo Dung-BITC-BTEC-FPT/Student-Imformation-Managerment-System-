@@ -1,0 +1,23 @@
+@model ProgramInput
+@{
+    ViewData["Title"] = Model.IsEditing ? "Edit academic program" : "Add an academic program";
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Academic programs</a><h1>@ViewData["Title"]</h1></div>
+</header>
+<form asp-action="@(Model.IsEditing ? "Edit" : "Create")" asp-route-id="@(Model.IsEditing ? Model.Code : null)" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="field">
+        <label asp-for="Code"></label><input asp-for="Code" readonly="@Model.IsEditing" maxlength="24" required />
+        <span asp-validation-for="Code" class="validation"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Name"></label><input asp-for="Name" maxlength="120" required />
+        <span asp-validation-for="Name" class="validation"></span>
+    </div>
+    <div class="check"><input asp-for="IsActive" /><label asp-for="IsActive"></label></div>
+    <div class="form-actions">
+        <button class="button primary" type="submit">Save program</button>
+        <a class="button secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

@@ -1,0 +1,36 @@
+@model CourseInput
+@{
+    var title = Model.IsEditing ? "Edit course" : "Add a course";
+    ViewData["Title"] = title;
+    var setupClass = (Sims.Academics.StudentClass?)ViewData["SetupClass"];
+    var setup = ViewData["Setup"] is true;
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index" asp-route-setupClassId="@setupClass?.Id" asp-route-setup="@setup">Course Catalog</a><h1>@title</h1></div>
+</header>
+<form asp-action="@(Model.IsEditing ? "Edit" : "Create")" asp-route-id="@(Model.IsEditing ? Model.Code : null)" asp-route-setupClassId="@setupClass?.Id" asp-route-setup="@setup" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="field">
+        <label asp-for="Code"></label>
+        @if (Model.IsEditing) { <input asp-for="Code" readonly /> }
+        else { <input asp-for="Code" required maxlength="24" /> }
+        <span asp-validation-for="Code" class="validation"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Title"></label><input asp-for="Title" required maxlength="160" />
+        <span asp-validation-for="Title" class="validation"></span>
+    </div>
+    <div class="field">
+        <label asp-for="ProgramCode"></label>
+        <select asp-for="ProgramCode" required>
+            <option value="">Select a program</option>
+            @foreach (var program in Model.Programs) { <option value="@program.Code">@program.Name</option> }
+        </select>
+        <span asp-validation-for="ProgramCode" class="validation"></span>
+    </div>
+    <div class="check"><input asp-for="IsActive" /><label asp-for="IsActive"></label></div>
+    <div class="form-actions">
+        <button class="button primary" type="submit">Save course</button>
+        <a class="button secondary" asp-action="Index" asp-route-setupClassId="@setupClass?.Id" asp-route-setup="@setup">Cancel</a>
+    </div>
+</form>

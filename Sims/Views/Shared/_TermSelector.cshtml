@@ -1,0 +1,24 @@
+@model TermSelection
+@if (Model.Terms.Count > 0)
+{
+    <form method="get" asp-action="@(ViewData["TermAction"] as string ?? "Index")" class="search" aria-label="Select term">
+        @if (ViewData["TimetableView"] is string view)
+        {
+            <input type="hidden" name="view" value="@view" />
+        }
+        <label for="term-picker">Academic term</label>
+        <div class="search-controls term-controls">
+            <select id="term-picker" name="term">
+                @foreach (var term in Model.Terms)
+                {
+                    <option value="@term.Code" selected="@(term.Code == Model.Selected?.Code)">@term.Name (@term.Code)</option>
+                }
+            </select>
+            <button class="button secondary" type="submit">Show term</button>
+        </div>
+        @if (Model.Selected is { } selected)
+        {
+            <p class="intro">@selected.StartDate.ToString("dd MMM yyyy") – @selected.EndDate.ToString("dd MMM yyyy")</p>
+        }
+    </form>
+}

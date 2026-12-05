@@ -1,0 +1,265 @@
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var admin = User.IsInRole(Roles.Administrator);
+    var faculty = User.IsInRole(Roles.Faculty);
+    var student = User.IsInRole(Roles.Student);
+    var current = ViewContext.RouteData.Values["controller"]?.ToString();
+    var role = admin ? "Administrator" : faculty ? "Faculty" : "Student";
+    var roleClass = admin ? "admin" : faculty ? "faculty" : "student";
+    var area = current switch
+    {
+        "Students" => "Students",
+        "Faculty" => "Faculty",
+        "Courses" => "Course Catalog",
+        "Programs" => "Academic Programs",
+        "UserAccounts" => "User Accounts",
+        "Terms" => "Academic Semesters",
+        "Classes" => "Classes",
+        "AcademicRecords" => "Academic records",
+        "Assignments" => ViewData["Title"]?.ToString() ?? "Assignments",
+        "FacultyResults" => "Student Results",
+        "MyStudents" => "My students",
+        "DataImport" or "DataExport" => "Import / Export",
+        "MyClasses" => "My classes",
+        "Learning" => ViewData["Title"]?.ToString() ?? "My learning",
+        "Sections" => "Classes · Subjects & Teachers",
+        "Timetable" => "Timetable",
+        "Attendance" => student ? "My Attendance" : "Attendance",
+        "Profile" => "My profile",
+        "Account" => "Account",
+        _ => "Dashboard"
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#111B2B" />
+    <title>@ViewData["Title"] · SIMS</title>
+    <link rel="icon" type="image/svg+xml" href="~/assets/sims-mark.svg" />
+    @if (signedIn)
+    {
+        <link rel="preload" href="~/assets/plus-jakarta-sans.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    }
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/campus.css" asp-append-version="true" />
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+</head>
+<body class="@(signedIn ? "app" : "public")">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="@(signedIn ? "app-shell" : null)">
+        @if (signedIn)
+        {
+            <header class="topbar">
+                <div class="topbar-start">
+                    <button class="nav-toggle icon-button" type="button" aria-controls="site-sidebar" aria-expanded="true"
+                            aria-label="Toggle navigation" hidden><partial name="_Icon" model="@("menu")" /></button>
+                    <a class="brand mobile-brand" asp-controller="Home" asp-action="Index"><partial name="_Brand" /></a>
+                    <nav class="breadcrumb" aria-label="Current section">
+                        <a asp-controller="Home" asp-action="Index">SIMS</a><span aria-hidden="true">/</span><span aria-current="page">@area</span>
+                    </nav>
+                </div>
+                <div class="session">
+                    <div class="session-user">
+                        <span class="session-avatar"><partial name="_Icon" model="@("user-round")" /></span>
+                        <div class="session-details">
+                            <span class="session-email">@User.Identity?.Name</span>
+                            <span class="role role-@roleClass">@role</span>
+                        </div>
+                    </div>
+                    <form method="post" asp-controller="Account" asp-action="Logout">
+                        <button class="button signout" type="submit" aria-label="Sign out">
+                            <partial name="_Icon" model="@("log-out")" /><span>Sign out</span>
+                        </button>
+                    </form>
+                </div>
+            </header>
+            <aside class="sidebar" id="site-sidebar" data-sidebar-role="@roleClass">
+                <a class="brand sidebar-brand" asp-controller="Home" asp-action="Index"><partial name="_Brand" /></a>
+                <nav class="sidebar-nav" aria-label="Main navigation">
+                    @{
+                        var action = ViewContext.RouteData.Values["action"]?.ToString();
+                        var groups = new List<(string Title, (string Controller, string Action, string Label, string Icon)[] Items)>
+                        {
+                            ("Workspace", [("Home", "Index", "Dashboard", "house")])
+                        };
+                        if (admin)
+                        {
+                            groups.Add(("People", [("Students", "Index", "Student List", "users-round"), ("Faculty", "Index", "Faculty List", "user-round")]));
+                            groups.Add(("Academic Catalog", [("Programs", "Index", "Program List", "graduation-cap"), ("Programs", "Create", "Create Program", "plus"),
+                                ("Courses", "Index", "Course List", "book-open"), ("Courses", "Create", "Create Course", "plus"),
+                                ("Terms", "Index", "Semester List", "calendar-days"), ("Terms", "CreateTerm", "Create Semester", "plus")]));
+                            groups.Add(("Classes", [("Classes", "Index", "Class List", "layers"), ("Classes", "Create", "Create Class", "plus"),
+                                ("Classes", "AssignStudents", "Assign Students", "users-round"), ("Sections", "Index", "Teaching Assignments", "book-open")]));
+                            groups.Add(("Scheduling", [("Timetable", "Index", "Schedule List", "layout-list"), ("Timetable", "CreateSchedule", "Create Schedule", "plus"),
+                                ("Timetable", "Calendar", "Timetable", "calendar-days"), ("Attendance", "Index", "Attendance", "circle-check")]));
+                            groups.Add(("Assessment", [("Assignments", "Index", "Assignment List", "book-open"), ("Assignments", "Submissions", "Grade Submissions", "pencil"),
+                                ("Assignments", "Grades", "Gradebook", "graduation-cap"), ("AcademicRecords", "Index", "Course Results", "layout-list")]));
+                            groups.Add(("Administration", [("UserAccounts", "Index", "User Account List", "user-round"), ("UserAccounts", "Create", "Create User Account", "plus"),
+                                ("DataImport", "Index", "Import Data", "inbox"), ("DataExport", "Index", "Export Data", "arrow-up-right")]));
+                        }
+                        else if (faculty)
+                        {
+                            groups.Add(("Teaching", [("MyClasses", "Index", "My Classes", "layers"), ("MyStudents", "Index", "My Students", "users-round"),
+                                ("Timetable", "Calendar", "My Timetable", "calendar-days"), ("Attendance", "Index", "Attendance", "circle-check")]));
+                            groups.Add(("Assessment", [("Assignments", "Index", "Assignment List", "book-open"), ("Assignments", "Create", "Create Assignment", "plus"),
+                                ("Assignments", "Submissions", "Grade Submissions", "pencil"), ("Assignments", "Grades", "Gradebook", "graduation-cap")]));
+                        }
+                        else if (student)
+                        {
+                            groups.Add(("My Learning", [("Learning", "Classes", "My Class", "layers"), ("Learning", "Courses", "My Courses", "book-open"),
+                                ("Timetable", "Calendar", "My Timetable", "calendar-days"), ("Attendance", "Index", "My Attendance", "circle-check")]));
+                            groups.Add(("Assessment", [("Assignments", "Index", "My Assignments", "book-open"), ("Assignments", "MyGrades", "My Grades", "graduation-cap"), ("Learning", "Results", "Course Results", "layout-list")]));
+                            groups.Add(("Personal", [("Profile", "Index", "My Profile", "user-round")]));
+                        }
+                        groups.Add(("Account", [("Account", "Settings", "Account Settings", "user-round")]));
+                        var activeAction = current switch
+                        {
+                            "Learning" => action,
+                            "Assignments" => action switch { "Create" => "Create", "Grade" or "Submissions" => "Submissions",
+                                "Grades" or "History" => "Grades", "MyGrades" => "MyGrades", _ => "Index" },
+                            "Classes" => action switch { "Create" => "Create", "AssignStudents" or "SetupStudents" => "AssignStudents", _ => "Index" },
+                            "Timetable" => action == "CreateSchedule" ? action
+                                : !admin || action == "Calendar" || Context.Request.Query["view"] == "month" ? "Calendar" : "Index",
+                            "Terms" => action == "CreateTerm" ? action : "Index",
+                            "Courses" or "Programs" or "UserAccounts" => action == "Create" ? action : "Index",
+                            "Account" => "Settings",
+                            _ => "Index"
+                        };
+                    }
+                    @foreach (var group in groups)
+                    {
+                        var currentGroup = group.Items.Any(item => item.Controller == current && item.Action == activeAction);
+                        @if (admin && group.Title is not ("Workspace" or "Account"))
+                        {
+                            <details class="sidebar-section" data-section="@group.Title" data-current="@(currentGroup ? "true" : "false")" open="@currentGroup">
+                                <summary>@group.Title</summary>
+                                <div class="sidebar-group">
+                                @foreach (var entry in group.Items)
+                                {
+                                    <a asp-controller="@entry.Controller" asp-action="@entry.Action" aria-current="@(current == entry.Controller && activeAction == entry.Action ? "page" : null)"><partial name="_Icon" model="@entry.Icon" />@entry.Label</a>
+                                }
+                                </div>
+                            </details>
+                        }
+                        else
+                        {
+                        <div class="sidebar-group"><span class="sidebar-label">@group.Title</span>
+                        @foreach (var entry in group.Items)
+                        {
+                            var selected = current == entry.Controller && activeAction == entry.Action;
+                            <a asp-controller="@entry.Controller" asp-action="@entry.Action" aria-current="@(selected ? "page" : null)"><partial name="_Icon" model="@entry.Icon" />@entry.Label</a>
+                        }
+                        @if (group.Title == "Account")
+                        {
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-signout">
+                                <button type="submit" class="button signout"><partial name="_Icon" model="@("log-out")" />Sign out</button>
+                            </form>
+                        }
+                        </div>
+                        }
+                    }
+                </nav>
+            </aside>
+            <script>
+                // Restore the sidebar before parsing the new page's main content.
+                (() => {
+                    const sidebar = document.getElementById("site-sidebar");
+                    const shell = sidebar.parentElement;
+                    const toggle = shell.querySelector(".nav-toggle");
+                    const mobile = window.matchMedia("(max-width: 53rem)");
+                    const scrollKey = `sims.sidebar.scroll.${sidebar.dataset.sidebarRole}`;
+                    const expandedKey = `sims.sidebar.expanded.${sidebar.dataset.sidebarRole}`;
+                    const readPreference = key => {
+                        try { return sessionStorage.getItem(key); }
+                        catch { return null; }
+                    };
+                    const savePreference = (key, value) => {
+                        try { sessionStorage.setItem(key, String(value)); }
+                        catch { /* Keep the current navigation usable without storage. */ }
+                    };
+
+                    const setExpanded = expanded => {
+                        toggle.setAttribute("aria-expanded", String(expanded));
+                        shell.dataset.collapsed = String(!expanded);
+                    };
+
+                    const isExpanded = () => toggle.getAttribute("aria-expanded") === "true";
+                    for (const section of sidebar.querySelectorAll("[data-section]")) {
+                        const key = `sims.sidebar.section.${section.dataset.section}`;
+                        if (section.dataset.current !== "true") section.open = readPreference(key) === "true";
+                        section.querySelector("summary").addEventListener("click", () => savePreference(key, !section.open));
+                    }
+                    const rememberScroll = () => {
+                        if (!mobile.matches && isExpanded()) savePreference(scrollKey, sidebar.scrollTop);
+                    };
+                    const restoreScroll = () => {
+                        if (!mobile.matches && isExpanded()) sidebar.scrollTop = Number(readPreference(scrollKey)) || 0;
+                    };
+                    const applyLayout = () => {
+                        if (sidebar.contains(document.activeElement)) toggle.focus();
+                        setExpanded(!mobile.matches && readPreference(expandedKey) !== "false");
+                        restoreScroll();
+                    };
+
+                    toggle.hidden = false;
+                    applyLayout();
+                    mobile.addEventListener("change", applyLayout);
+                    toggle.addEventListener("click", () => {
+                        rememberScroll();
+                        const expanded = !isExpanded();
+                        setExpanded(expanded);
+                        if (!mobile.matches) {
+                            savePreference(expandedKey, expanded);
+                            restoreScroll();
+                        }
+                    });
+                    shell.addEventListener("keydown", event => {
+                        if (event.key === "Escape" && mobile.matches && isExpanded()) {
+                            setExpanded(false);
+                            toggle.focus();
+                        }
+                    });
+
+                    sidebar.addEventListener("click", event => {
+                        if (event.target.closest("a[href]")) rememberScroll();
+                    });
+                    window.addEventListener("pagehide", rememberScroll);
+                })();
+            </script>
+        }
+        <main id="main" tabindex="-1" class="@(signedIn ? "content" : "public-main")">
+            @if (!signedIn && !Equals(ViewData["Title"], "Sign in"))
+            {
+                <div class="public-header"><a class="brand" asp-controller="Account" asp-action="Login"><partial name="_Brand" /></a></div>
+            }
+            @if (TempData["Message"] is string message)
+            {
+                <div class="notice success @(signedIn ? null : "public-notice")" role="status">
+                    <partial name="_Icon" model="@("circle-check")" /><span>@message</span>
+                </div>
+            }
+            @if (TempData["Error"] is string error)
+            {
+                <div class="notice error @(signedIn ? null : "public-notice")" role="alert">
+                    <partial name="_Icon" model="@("circle-alert")" /><span>@error</span>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+    <dialog class="confirm-dialog" aria-labelledby="confirmation-title">
+        <form method="dialog">
+            <h2 id="confirmation-title">Confirm action</h2>
+            <p class="intro" data-confirm-message></p>
+            <div class="form-actions">
+                <button class="button secondary" value="cancel" autofocus>Cancel</button>
+                <button class="button danger" value="confirm" data-confirm-button>Remove</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>
+

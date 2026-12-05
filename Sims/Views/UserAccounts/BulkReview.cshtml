@@ -1,0 +1,36 @@
+@model BulkAccountReview
+@{
+    ViewData["Title"] = Model.Review.Confirmed ? "Account creation results" : "Review account import";
+}
+<header class="page-heading"><div><a class="back" asp-action="Bulk">Account CSV import</a><h1>@ViewData["Title"]</h1></div></header>
+<partial name="_ImportSummary" model="Model.Review" />
+@if (Model.Review.Issues.Count > 0)
+{
+    <div class="form-actions section-field">
+        <a class="button secondary" asp-action="AccountErrors" asp-route-batchId="@Model.Review.BatchId" asp-route-confirmed="@Model.Review.Confirmed">Download errors</a>
+    </div>
+}
+@if (!Model.Review.Confirmed && Model.Review.Accepted > 0)
+{
+    <form asp-action="ConfirmBulk" method="post" class="form-actions section-field">
+        <input type="hidden" name="batchId" value="@Model.Review.BatchId" />
+        <button class="button primary" type="submit">Create valid accounts</button>
+    </form>
+}
+@if (Model.Credentials.Count > 0)
+{
+    <section class="panel table-panel section-field" aria-labelledby="temporary-credentials">
+        <header class="section-heading"><div><h2 id="temporary-credentials">Temporary credentials</h2>
+            <p class="intro">Give each user their own credentials through a secure channel before leaving this page.</p></div></header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Temporary credentials table">
+            <table><thead><tr><th scope="col">Email address</th><th scope="col">Temporary password</th></tr></thead>
+                <tbody>
+                    @foreach (var credential in Model.Credentials)
+                    {
+                        <tr><td>@credential.Email</td><td><code>@credential.Password</code></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

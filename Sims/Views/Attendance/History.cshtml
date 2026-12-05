@@ -1,0 +1,26 @@
+@model AttendanceHistoryPage
+@{ ViewData["Title"] = "My Attendance"; }
+<header class="page-heading"><h1>My Attendance</h1></header>
+<section class="panel table-panel" aria-label="Personal attendance">
+    <partial name="_TermSelector" model="Model.Selection" />
+    @if (Model.Items.Count == 0)
+    {
+        <p class="empty">No attendance has been recorded for this semester.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Personal attendance history">
+            <table class="list-table">
+                <thead><tr><th scope="col">Date</th><th scope="col">Subject</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    <tr><td class="date-value">@row.Lesson.Date.ToString("dd MMM yyyy")</td>
+                        <td>@row.Lesson.Entry.Section.CourseName</td><td>@row.Lesson.Entry.Section.Section.ClassCode</td>
+                        <td><span class="state attendance-@row.Status.ToString().ToLowerInvariant()">@row.Status</span></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

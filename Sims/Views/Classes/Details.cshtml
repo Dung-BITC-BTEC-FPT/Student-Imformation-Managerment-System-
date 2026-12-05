@@ -1,0 +1,177 @@
+@model ClassPage
+@{
+    var workspace = Model.Workspace;
+    var group = workspace.Group;
+    var id = group.Id;
+    ViewData["Title"] = group.Name;
+    var progress = workspace.Progress;
+    var pager = new Pager(Model.Roster.Number,
+        Model.Roster.HasPrevious ? Url.Action("Details", new { id, term = Model.TermCode, tab = "students", q = Model.Query, page = Model.Roster.Number - 1 }) : null,
+        Model.Roster.HasNext ? Url.Action("Details", new { id, term = Model.TermCode, tab = "students", q = Model.Query, page = Model.Roster.Number + 1 }) : null);
+    var tabs = new[] { ("overview", "Overview"), ("students", "Students"), ("sections", "Subjects & Teachers"),
+        ("schedule", "Timetable"), ("assessment", "Assignments & Results") };
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index" asp-route-term="@Model.TermCode">Classes</a><h1>@group.Name</h1>
+        <p class="intro">@group.Code · @workspace.Program</p>
+        <div class="form-actions class-status">
+            <span class="state @(group.Status == Sims.Academics.ClassStatus.Active ? "active" : null)">@group.Status</span>
+            @if (group.Status == Sims.Academics.ClassStatus.Active)
+            { <span class="state @(progress.NextStep is null ? "active" : null)">@progress.Status</span> }
+        </div>
+    </div>
+    @if (group.Status == Sims.Academics.ClassStatus.Active)
+    { <a class="button primary" asp-action="AssignStudents" asp-route-id="@id" asp-route-term="@Model.TermCode">Assign Students</a> }
+</header>
+<form class="panel search semester-context" method="get" asp-action="Details" asp-route-id="@id">
+    <input type="hidden" name="tab" value="@Model.Tab" />
+    <div class="field"><label for="class-selected-term">Working semester</label><select id="class-selected-term" name="term">
+        @foreach (var term in Model.Terms) { <option value="@term.Code" selected="@(term.Code == Model.TermCode)">@term.Name</option> }
+    </select></div>
+    <button class="button secondary">View Semester</button>
+</form>
+<dl class="panel workspace-metrics">
+    <div><dt>Total Students</dt><dd>@workspace.StudentCount</dd></div>
+    <div><dt>Assigned Subjects</dt><dd>@workspace.Subjects.Count</dd></div>
+    <div><dt>Assigned Teachers</dt><dd>@workspace.TeacherCount</dd></div>
+    <div><dt>Scheduled Subjects</dt><dd>@workspace.ScheduledSubjects</dd></div>
+</dl>
+<nav class="segmented workspace-tabs" aria-label="Class workspace">
+    @foreach (var (key, label) in tabs)
+    {
+        <a asp-action="Details" asp-route-id="@id" asp-route-term="@Model.TermCode" asp-route-tab="@key" aria-current="@(Model.Tab == key ? "page" : null)">@label</a>
+    }
+</nav>
+@switch (Model.Tab)
+{
+    case "students":
+        <section class="panel table-panel" aria-label="Class students">
+            <form method="get" asp-action="Details" asp-route-id="@id" class="search">
+                <input type="hidden" name="tab" value="students" />
+                <input type="hidden" name="term" value="@Model.TermCode" />
+                <label for="roster-search">Search roster</label>
+                <div class="search-controls"><input id="roster-search" name="q" value="@Model.Query" type="search" />
+                    <button class="button secondary">Search</button>
+                </div>
+            </form>
+            @if (Model.Roster.Items.Count == 0) { <p class="empty">No students match this roster.</p> }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Student roster table">
+                    <table>
+                        <thead><tr><th scope="col">Student ID</th><th scope="col">Full Name</th><th scope="col">Academic Program</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <tbody>
+                        @foreach (var student in Model.Roster.Items)
+                        {
+                            <tr><td>@student.Id</td><td>@student.Name</td><td>@workspace.Program</td>
+                                <td><span class="state @(student.IsActive ? "active" : "")">@(student.IsActive ? "Active" : "Inactive")</span></td>
+                                <td class="form-actions">
+                                    <a asp-controller="Students" asp-action="Details" asp-route-id="@student.Id">View Profile</a>
+                                    <a asp-action="Transfer" asp-route-id="@id" asp-route-studentId="@student.Id">Transfer Student</a>
+                                    @if (Model.TermCode == group.StartTermCode && group.Status == Sims.Academics.ClassStatus.Active)
+                                    {
+                                    <form method="post" asp-action="RemoveStudent" asp-route-id="@id" data-confirm="Remove this student from the class?">
+                                        <input type="hidden" name="studentId" value="@student.Id" /><button class="button danger-outline">Remove Student</button>
+                                    </form>
+                                    }
+                                </td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <partial name="_Pager" model="pager" />
+        </section>
+        break;
+    case "sections":
+        <section class="panel table-panel" aria-label="Subjects and teachers">
+            @if (group.Status == Sims.Academics.ClassStatus.Active)
+            {
+                <div class="table-title"><a class="button primary" asp-controller="Sections" asp-action="Create" asp-route-term="@Model.TermCode" asp-route-classId="@id">Assign Subjects &amp; Teachers</a></div>
+            }
+            @if (workspace.Subjects.Count == 0) { <p class="empty">Assign subjects and teachers to get started.</p> }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Subject assignments">
+                    <table>
+                        <thead><tr><th scope="col">Subject</th><th scope="col">Assigned Teacher</th><th scope="col">Students</th><th scope="col">Lessons</th><th scope="col">Actions</th></tr></thead>
+                        <tbody>
+                        @foreach (var subject in workspace.Subjects)
+                        {
+                            <tr><td>@subject.Course <small>@subject.Section.Code</small></td>
+                                <td>@(subject.Teacher?.Name ?? "Unavailable") @if (subject.Teacher is not { IsActive: true }) { <span class="state">Needs review</span> }</td>
+                                <td>@workspace.StudentCount</td><td>@subject.Lessons.Count</td>
+                                <td class="form-actions">
+                                    <a asp-controller="Sections" asp-action="Details" asp-route-id="@subject.Section.Id">Manage Subject</a>
+                                    <a asp-controller="Timetable" asp-action="CreateSchedule" asp-route-term="@Model.TermCode" asp-route-classId="@id" asp-route-sectionId="@subject.Section.Id" asp-route-origin="subjects">Add Schedule</a>
+                                    @if (subject.Lessons.Count > 0) { <a asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.TermCode" asp-route-classId="@id" asp-route-sectionId="@subject.Section.Id" asp-route-origin="subjects">Manage Schedule</a> }
+                                </td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        break;
+    case "schedule":
+        <section class="panel table-panel" aria-label="Class timetable">
+            <div class="table-title form-actions">
+                <a class="button primary" asp-controller="Timetable" asp-action="CreateSchedule" asp-route-term="@Model.TermCode" asp-route-classId="@id" asp-route-origin="class">Create Schedule</a>
+                <a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.TermCode" asp-route-classId="@id" asp-route-origin="class">Open Full Timetable</a>
+            </div>
+            @if (workspace.Subjects.All(item => item.Lessons.Count == 0)) { <p class="empty">No lessons are scheduled for this class.</p> }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Class lessons table">
+                    <table>
+                        <thead><tr><th scope="col">Subject</th><th scope="col">Teacher</th><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Room</th><th scope="col">Actions</th></tr></thead>
+                        <tbody>
+                        @foreach (var (subject, lesson) in workspace.Subjects.SelectMany(subject => subject.Lessons.Select(lesson => (subject, lesson)))
+                            .OrderBy(item => ((int)item.lesson.Day + 6) % 7).ThenBy(item => item.lesson.Start))
+                        {
+                            <tr><td>@subject.Course</td><td>@(subject.Teacher?.Name ?? "Unavailable")</td><td>@lesson.Day</td>
+                                <td>@lesson.Start.ToString("HH:mm")–@lesson.End.ToString("HH:mm")</td><td>@lesson.Room</td>
+                                <td><a asp-controller="Timetable" asp-action="Meeting" asp-route-id="@subject.Section.Id" asp-route-meetingId="@lesson.Id" asp-route-origin="class">Manage Schedule</a></td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        break;
+    case "assessment":
+        <section class="panel profile" aria-label="Assessment summary">
+            <h2>Assessment Summary</h2>
+            <dl><div><dt>Assignments</dt><dd>@ViewData["AssignmentCount"]</dd></div><div><dt>Grades recorded</dt><dd>@ViewData["GradeCount"]</dd></div></dl>
+            <div class="form-actions section-field">
+                <a class="button secondary" asp-controller="Assignments" asp-action="Index" asp-route-term="@Model.TermCode" asp-route-group="@id">View Assignments</a>
+                <a class="button secondary" asp-controller="Assignments" asp-action="Grades" asp-route-term="@Model.TermCode" asp-route-group="@id">View Assignment Grades</a>
+            </div>
+        </section>
+        break;
+    default:
+        <section class="panel profile" aria-label="Class setup progress">
+            <h2>Setup Progress</h2>
+            <dl>
+                <div><dt>Class Information</dt><dd>@(progress.Information ? "Complete" : "Needs information")</dd></div>
+                <div><dt>Add Students</dt><dd>@(progress.Students ? "Complete" : "No students added")</dd></div>
+                <div><dt>Assign Subjects &amp; Teachers</dt><dd>@(progress.TeacherReview ? "Review assigned teacher" : progress.Subjects ? "Complete" : "No subjects assigned")</dd></div>
+                <div><dt>Arrange Timetable</dt><dd>@(progress.Timetable ? "Complete" : "Schedule pending")</dd></div>
+            </dl>
+        </section>
+        <details class="panel profile">
+            <summary>Class settings</summary>
+            <div class="form-actions section-field">
+                <a class="button secondary" asp-action="Edit" asp-route-id="@id">Edit Class Information</a>
+                @if (group.Status == Sims.Academics.ClassStatus.Active)
+                {
+                    <a class="button secondary" asp-action="Details" asp-route-id="@id" asp-route-term="@Model.TermCode" asp-route-tab="sections">Set Up Semester</a>
+                    <form method="post" asp-action="Complete" asp-route-id="@id" asp-route-term="@Model.TermCode" data-confirm="Mark this class as completed?" data-confirm-label="Complete class">
+                        <button class="button secondary">Complete Class</button>
+                    </form>
+                }
+                <a class="button danger-outline" asp-action="Delete" asp-route-id="@id">Delete Class</a>
+            </div>
+        </details>
+        break;
+}

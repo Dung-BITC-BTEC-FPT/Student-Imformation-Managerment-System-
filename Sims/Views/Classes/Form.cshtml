@@ -1,0 +1,26 @@
+@model ClassInput
+@{
+    var id = ViewData["ClassId"] as Guid?;
+    var terms = (IReadOnlyList<Sims.Academics.Term>)ViewData["Terms"]!;
+    var programs = (IReadOnlyList<Sims.Academics.AcademicProgram>)ViewData["Programs"]!;
+    var setup = ViewData["Setup"] is true;
+    var available = terms.Count > 0 && programs.Count > 0;
+    ViewData["Title"] = id.HasValue ? "Edit Class Information" : "Create Class";
+}
+<header class="page-heading"><h1>@ViewData["Title"]</h1></header>
+<form class="panel fields record-form" method="post" asp-action="@(id.HasValue ? "Edit" : "Create")" asp-route-id="@id" asp-route-setup="@(id.HasValue && setup ? true : (bool?)null)">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <div class="field"><label asp-for="Code"></label><input asp-for="Code" required maxlength="24" /></div>
+        <div class="field"><label asp-for="Name"></label><input asp-for="Name" required maxlength="100" /></div>
+        <div class="field"><label asp-for="ProgramCode"></label><select asp-for="ProgramCode" required><option value="">Select a program</option>@foreach (var item in programs) { <option value="@item.Code">@item.Name</option> }</select></div>
+        <div class="field"><label asp-for="TermCode"></label><select asp-for="TermCode" required><option value="">Select a term</option>@foreach (var item in terms) { <option value="@item.Code">@item.Name</option> }</select></div>
+    </div>
+    @if (programs.Count == 0) { <p>Set up an active academic program first. <a asp-controller="Programs" asp-action="Create">Create an academic program</a></p> }
+    @if (terms.Count == 0) { <p>Set up an academic term first. <a asp-controller="Terms" asp-action="CreateTerm">Create an academic term</a></p> }
+    <div class="form-actions">
+        <button class="button primary" name="submit" value="exit" disabled="@(!available)">Save Class</button>
+        @if (id.HasValue) { <a class="button secondary" asp-action="Details" asp-route-id="@id">Cancel</a> }
+        else { <a class="button secondary" asp-action="Index" asp-route-term="@Model.TermCode">Cancel</a> }
+    </div>
+</form>

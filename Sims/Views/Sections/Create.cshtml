@@ -1,0 +1,76 @@
+@model SectionCreation
+@{ ViewData["Title"] = "Assign Subjects & Teachers"; }
+<header class="page-heading"><div><h1>Assign Subjects &amp; Teachers</h1>
+    @if (Model.Group is { } context) { <p class="intro">@context.Code · @context.Name · @context.ProgramCode · @Model.Term</p> }
+</div></header>
+@if (Model.Group is not { } group)
+{
+    <form asp-action="Create" method="get" class="panel profile form-grid" data-term-class-filter>
+        <div class="field"><label for="section-term">Academic term</label><select id="section-term" name="term"><option value="">Select a term</option>
+            @foreach (var term in Model.Terms) { <option value="@term.Code" selected="@(term.Code == Model.Term)">@term.Name</option> }</select></div>
+        <div class="field"><label for="section-class">Class</label><select id="section-class" name="classId"><option value="">Select a class</option>
+            @foreach (var item in Model.Classes) { <option value="@item.Id">@item.Code · @item.Name</option> }</select></div>
+        <button type="submit" class="button secondary">Show subjects</button>
+    </form>
+}
+else
+{
+    @if (Model.Setup) { <partial name="_SetupSteps" model="@(new SetupIndicator(3, group.Id, Model.Term))" /> }
+    @if (Model.Existing.Count > 0)
+    {
+        <section class="panel profile" aria-label="Existing subject assignments">
+            <h2>Assigned Subjects</h2>
+            <ul>
+                @foreach (var subject in Model.Existing)
+                {
+                    <li>@subject.Course · @(subject.Teacher?.Name ?? "Teacher unavailable")
+                        @if (subject.Teacher is not { IsActive: true }) { <span class="state">Needs review</span> }
+                        <a asp-action="Details" asp-route-id="@subject.Section.Id" asp-route-setup="@Model.Setup">Change teacher</a></li>
+                }
+            </ul>
+        </section>
+    }
+    <form asp-action="Create" asp-route-setup="@Model.Setup" method="post" class="panel profile fields">
+        <input type="hidden" name="term" value="@Model.Term" /><input type="hidden" name="classId" value="@group.Id" />
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        @if (Model.Rows.Count == 0)
+        {
+            <p>No open, unassigned courses are available for this class. <a asp-controller="Courses" asp-action="Index" asp-route-program="@group.ProgramCode" asp-route-setupClassId="@group.Id" asp-route-setup="@Model.Setup">Open Course Catalog</a></p>
+        }
+        else
+        {
+            @if (Model.Faculty.Count == 0)
+            {
+                <p>Assigning subjects requires an active Faculty account. <a asp-controller="UserAccounts" asp-action="Create" asp-route-role="@Roles.Faculty">Create a faculty account</a></p>
+            }
+            @for (var index = 0; index < Model.Rows.Count; index++)
+            {
+                var item = Model.Rows[index];
+                <fieldset class="form-grid" data-subject-choice><legend>@Model.CourseNames[item.CourseCode] (@item.CourseCode)</legend>
+                    <input type="hidden" name="rows[@index].CourseCode" value="@item.CourseCode" />
+                    <label class="check"><input type="checkbox" name="rows[@index].Selected" value="true" checked="@item.Selected" data-subject-selected /> Select @Model.CourseNames[item.CourseCode]</label>
+                    <div class="field"><label for="code-@index">Subject Assignment Code</label><input id="code-@index" name="rows[@index].Code" value="@item.Code" maxlength="30" data-subject-field /></div>
+                    <div class="field"><label for="faculty-@index">Assigned Teacher</label><select id="faculty-@index" name="rows[@index].FacultyId" data-subject-field><option value="">Select a teacher</option>
+                        @foreach (var faculty in Model.Faculty) { <option value="@faculty.Id" selected="@(faculty.Id == item.FacultyId)">@faculty.Name · @faculty.Email</option> }</select></div>
+                </fieldset>
+            }
+        }
+        <div class="form-actions">
+            @if (Model.Setup)
+            {
+                <a class="button secondary" asp-controller="Classes" asp-action="SetupStudents" asp-route-id="@group.Id">Back</a>
+                @if (Model.Rows.Count > 0 && Model.Faculty.Count > 0)
+                {
+                    <button class="button primary" name="submit" value="continue">Save &amp; Continue</button>
+                    <button class="button secondary" name="submit" value="exit">Save &amp; Exit</button>
+                }
+                <a class="button secondary" asp-controller="Classes" asp-action="ArrangeTimetable" asp-route-id="@group.Id">@(Model.Existing.Count == 0 ? "Assign Later" : "Continue to Timetable")</a>
+            }
+            else
+            {
+                @if (Model.Rows.Count > 0 && Model.Faculty.Count > 0) { <button class="button primary" name="submit" value="exit">Save Subject Assignments</button> }
+                <a class="button secondary" asp-controller="Classes" asp-action="Details" asp-route-id="@group.Id" asp-route-tab="sections">Back to Class Workspace</a>
+            }
+        </div>
+    </form>
+}

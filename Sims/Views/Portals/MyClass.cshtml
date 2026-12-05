@@ -1,0 +1,26 @@
+@model StudentClassPage
+@{ ViewData["Title"] = "My class"; ViewData["TermAction"] = "Classes"; }
+<header class="page-heading"><h1>My class</h1></header>
+<section class="panel profile" aria-label="My class information">
+    <partial name="_TermSelector" model="Model.Selection" />
+    @if (Model.Group is { } group)
+    {
+        <h2>@group.Code · @group.Name</h2><p>@Model.Program · @Model.Selection.Selected?.Name · @Model.Size students</p>
+        @if (Model.Courses.Count > 0)
+        {
+            <div class="table-scroll section-field" tabindex="0" role="region" aria-label="Class subjects">
+                <table><thead><tr><th scope="col">Subject</th><th scope="col">Faculty</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in Model.Courses)
+                        {
+                            <tr><td>@item.CourseName</td><td>@item.Faculty</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <div class="form-actions section-field"><a class="button secondary" asp-action="Courses" asp-route-term="@Model.Selection.Selected?.Code">My courses</a>
+            <a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.Selection.Selected?.Code">My timetable</a></div>
+    }
+    else { <p class="empty">You have no class in the selected term.</p> }
+</section>

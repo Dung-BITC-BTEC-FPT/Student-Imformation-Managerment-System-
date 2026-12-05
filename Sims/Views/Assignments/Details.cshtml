@@ -1,0 +1,114 @@
+@using Sims.Academics
+@model AssessmentDetailsPage
+@{
+    var details = Model.Details;
+    var assignment = details.Row.Assignment;
+    var teaching = details.Row.Section;
+    var closed = Model.Now >= assignment.DueAtUtc;
+    var myWork = details.IsStudent ? details.Students.SingleOrDefault() : null;
+    var managing = !details.IsStudent && !details.IsAdministrator;
+    ViewData["Title"] = assignment.Title;
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Assignments</a><h1>@assignment.Title</h1>
+        <p class="intro">@teaching.TermCode · @teaching.ClassCode · @details.Row.Subject</p>
+    </div>
+    @if (managing)
+    {
+        <div class="form-actions">
+            <a class="button secondary" asp-action="Edit" asp-route-id="@assignment.Id">Edit Assignment</a>
+            @if (assignment.Status == AssignmentStatus.Draft)
+            {
+                <form method="post" asp-action="Publish" asp-route-id="@assignment.Id"><button class="button primary">Publish</button></form>
+            }
+            else
+            {
+                <a class="button secondary" asp-action="Submissions" asp-route-assignmentId="@assignment.Id">Review Submissions</a>
+            }
+        </div>
+    }
+</header>
+<div class="assessment-workspace">
+    <section class="panel profile assessment-instructions" aria-labelledby="assessment-instructions">
+        <h2 id="assessment-instructions">Instructions</h2>
+        <p class="prewrap">@assignment.Description</p>
+        @if (details.Brief is { } brief)
+        {
+            <a class="button secondary" asp-action="Download" asp-route-id="@assignment.Id">Download brief</a>
+            <small class="cell-detail">@brief.OriginalName</small>
+        }
+    </section>
+    <section class="panel profile" aria-labelledby="assessment-overview">
+        <h2 id="assessment-overview">Overview</h2>
+        <dl>
+            <div class="wide"><dt>Deadline (UTC+7)</dt><dd>@BusinessTime.Display(assignment.DueAtUtc)</dd></div>
+            <div><dt>Maximum Score</dt><dd>@assignment.MaxScore.ToString("0.##")</dd></div>
+            <div><dt>Status</dt><dd><span class="state @(closed || assignment.Status == AssignmentStatus.Draft ? null : "active")">@(assignment.Status == AssignmentStatus.Draft ? "Draft" : closed ? "Deadline Passed" : "Open")</span></dd></div>
+        </dl>
+    </section>
+</div>
+@if (details.IsStudent)
+{
+    <section class="panel profile assessment-submission" aria-labelledby="my-submission">
+        <h2 id="my-submission">My Submission</h2>
+        @if (myWork?.Submission is { } submission && myWork.File is { } file)
+        {
+            <dl>
+                <div><dt>File</dt><dd><a asp-action="Download" asp-route-id="@assignment.Id" asp-route-submission="@submission.Id">@file.OriginalName</a><small class="cell-detail">@file.Size.ToString("N0") bytes · Version @submission.Version</small></dd></div>
+                <div><dt>Submitted (UTC+7)</dt><dd>@BusinessTime.Display(submission.SubmittedAtUtc)</dd></div>
+                <div><dt>Score</dt><dd>@(myWork.Grade is { } grade ? $"{grade.Score:0.##} / {assignment.MaxScore:0.##}" : "Not Graded")</dd></div>
+                @if (myWork.Grade is { } result)
+                {
+                    <div><dt>Grade updated (UTC+7)</dt><dd>@BusinessTime.Display(result.GradedAtUtc)</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(result.Feedback)) { <div class="wide"><dt>Feedback</dt><dd class="prewrap">@result.Feedback</dd></div> }
+                }
+            </dl>
+        }
+        else { <p class="intro">No submission yet.</p> }
+        @if (!closed && myWork?.Grade is null && details.IsOnRoster)
+        {
+            <form method="post" asp-action="Submit" asp-route-id="@assignment.Id" enctype="multipart/form-data" class="fields upload-form">
+                <input type="hidden" name="version" value="@(myWork?.Submission?.Version ?? 0)" />
+                <div class="field"><label for="assessment-document">Submission document</label><input type="file" id="assessment-document" name="document" accept=".pdf,.docx" required aria-describedby="submission-hint" />
+                    <small id="submission-hint">PDF or DOCX</small></div>
+                <div><button class="button primary">@(myWork?.Submission is null ? "Submit Assignment" : "Replace Submission")</button></div>
+            </form>
+        }
+    </section>
+}
+else
+{
+    <section class="panel table-panel section-panel" aria-labelledby="submissions-title">
+        <h2 class="table-title" id="submissions-title">Student Submissions</h2>
+        @if (details.Students.Count == 0) { <p class="empty">There are no students on this roster.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Student submissions">
+                <table class="assessment-table">
+                    <thead><tr><th scope="col">Student</th><th scope="col">Submission</th><th scope="col">Submitted (UTC+7)</th><th scope="col">Score</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                    @foreach (var row in details.Students)
+                    {
+                        <tr><td>@row.Student.Name<small class="cell-detail">@row.Student.Id</small></td>
+                            @if (row.Submission is { } submission && row.File is { } file)
+                            {
+                                <td><a asp-action="Download" asp-route-id="@assignment.Id" asp-route-submission="@submission.Id">@file.OriginalName</a></td>
+                                <td class="date-value">@BusinessTime.Display(submission.SubmittedAtUtc)</td>
+                                <td>@(row.Grade is { } grade ? $"{grade.Score:0.##} / {assignment.MaxScore:0.##}" : "Not Graded")</td>
+                                <td><a asp-action="Grade" asp-route-id="@assignment.Id" asp-route-submission="@submission.Id">@(row.Grade is null ? "Grade" : "Edit Grade")</a></td>
+                            }
+                            else { <td>Not Submitted</td><td>—</td><td>—</td><td>—</td> }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    @if (managing && details.Students.All(item => item.Submission is null))
+    {
+        <form method="post" asp-action="Delete" asp-route-id="@assignment.Id" data-confirm="Delete this assignment?" data-confirm-label="Delete assignment">
+            <button class="button danger-outline">Delete Assignment</button>
+        </form>
+    }
+}

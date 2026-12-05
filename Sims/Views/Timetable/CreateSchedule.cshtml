@@ -1,0 +1,72 @@
+@model CreateMeetingInput
+@{
+    ViewData["Title"] = "Create Schedule";
+    var choices = (ScheduleChoices)ViewData["Choices"]!;
+    var terms = (IReadOnlyList<Sims.Academics.Term>)ViewData["Terms"]!;
+    var group = (Sims.Academics.StudentClass?)ViewData["FixedClass"];
+    var fixedSubject = group is not null && Model.SectionId.HasValue;
+    var back = ViewData["ContextBack"] as string;
+}
+<header class="page-heading">
+    <div><h1>Create Schedule</h1><p class="intro">Schedule a recurring weekly lesson.</p></div>
+</header>
+@if (group is not null && (string?)ViewData["Origin"] == "setup")
+{
+    <partial name="_SetupSteps" model="@(new SetupIndicator(4, group.Id, Model.TermCode))" />
+}
+<form asp-action="CreateSchedule" asp-route-view="@ViewData["ReturnView"]" asp-route-date="@ViewData["ReturnDate"]"
+      asp-route-facultyId="@ViewData["ReturnFaculty"]" asp-route-origin="@ViewData["Origin"]" method="post" class="panel fields record-form"
+      data-schedule-options="@(fixedSubject ? null : Url.Action("ScheduleOptions"))">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="form-grid">
+        @if (group is not null)
+        {
+            <input asp-for="TermCode" type="hidden" /><input asp-for="ClassId" type="hidden" />
+            <dl><div><dt>Academic Term</dt><dd>@terms.FirstOrDefault(item => item.Code == Model.TermCode)?.Name</dd></div>
+                <div><dt>Class</dt><dd>@group.Code · @group.Name</dd></div></dl>
+        }
+        else
+        {
+        <div class="field"><label asp-for="TermCode"></label><select asp-for="TermCode" required>
+            <option value="">Select a term</option>
+            @foreach (var term in terms) { <option value="@term.Code">@term.Name</option> }
+        </select></div>
+        <div class="field"><label asp-for="ClassId"></label><select asp-for="ClassId" required>
+            <option value="">Select a class</option>
+            @foreach (var item in choices.Classes) { <option value="@item.Value">@item.Label</option> }
+        </select></div>
+        }
+        @if (fixedSubject) { <input asp-for="SectionId" type="hidden" /> }
+        else
+        {
+        <div class="field"><label asp-for="SectionId"></label><select asp-for="SectionId" required>
+            <option value="">Select a subject</option>
+            @foreach (var item in choices.Sections) { <option value="@item.Value">@item.Label</option> }
+        </select></div>
+        }
+    </div>
+    @if (!fixedSubject)
+    {
+    <button class="button secondary" type="submit" name="refresh" value="true" formnovalidate data-schedule-refresh>Load choices</button>
+    <p role="status" class="intro" data-schedule-guidance>@(terms.Count == 0 ? "Add an academic term before creating a schedule." : choices.Guidance)</p>
+    @if (terms.Count == 0)
+    {
+        <a asp-controller="Terms" asp-action="Index">Manage academic terms</a>
+    }
+    else
+    {
+        <div class="form-actions"><a asp-controller="Classes" asp-action="Index" data-schedule-classes-link>View classes</a>
+            <a asp-controller="Sections" asp-action="Create" asp-route-term="@Model.TermCode" asp-route-classId="@Model.ClassId" data-schedule-sections-link>Assign Subjects &amp; Teachers</a></div>
+    }
+    }
+    <dl><div><dt>Subject</dt><dd data-schedule-course>@(choices.Course ?? "—")</dd></div>
+        <div><dt>Teacher</dt><dd data-schedule-faculty>@(choices.Faculty ?? "—")</dd></div></dl>
+    <partial name="_MeetingFields" model="Model" />
+    <div class="form-actions">
+        <button class="button primary" type="submit" data-schedule-save disabled="@(Model.SectionId is null)">Save Schedule</button>
+        @if (back is not null) { <a class="button secondary" href="@back">Cancel</a> }
+        else { <a class="button secondary" asp-action="Index" asp-route-term="@Model.TermCode" asp-route-classId="@Model.ClassId"
+           asp-route-sectionId="@Model.SectionId" asp-route-view="@ViewData["ReturnView"]" asp-route-date="@ViewData["ReturnDate"]"
+           asp-route-facultyId="@ViewData["ReturnFaculty"]" data-schedule-cancel>Cancel</a> }
+    </div>
+</form>

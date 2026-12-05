@@ -1,0 +1,36 @@
+@model PortalClasses
+@{
+    ViewData["Title"] = "My courses";
+    var action = "Courses";
+    var selected = Model.Selection.Selected;
+    ViewData["TermAction"] = action;
+}
+<header class="page-heading"><div><h1>My courses</h1><p class="intro">Review the courses organized for your class.</p></div><a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@selected?.Code">My timetable</a></header>
+<section class="panel table-panel" aria-label="My classes by term">
+    <partial name="_TermSelector" model="Model.Selection" />
+    @if (Model.Sections is { Items.Count: > 0 } classes)
+    {
+        var pager = new Pager(classes.Number,
+            classes.HasPrevious ? Url.Action(action, new { term = selected?.Code, page = classes.Number - 1 }) : null,
+            classes.HasNext ? Url.Action(action, new { term = selected?.Code, page = classes.Number + 1 }) : null);
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Class roster list">
+            <table><thead><tr><th scope="col">Course Code</th><th scope="col">Course</th><th scope="col">Assigned Teacher</th><th scope="col">Schedule</th></tr></thead>
+                <tbody>
+                    @foreach (var entry in classes.Items)
+                    {
+                        <tr>
+                            <td>@entry.Section.CourseCode</td><td>@entry.CourseName</td>
+                            <td>@(entry.Faculty ?? "Unavailable")</td>
+                            <td>@(entry.Lessons == 0 ? "No lessons scheduled" : $"{entry.Lessons} weekly lessons") · <a asp-controller="Timetable" asp-action="Index" asp-route-term="@selected?.Code" asp-route-sectionId="@entry.Section.Id">View timetable</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="pager" />
+    }
+    else
+    {
+        <p class="empty">There are no courses for your class in the selected term.</p>
+    }
+</section>

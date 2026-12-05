@@ -1,0 +1,43 @@
+@model LoginInput
+@{
+    ViewData["Title"] = "Sign in";
+}
+<div class="login">
+    <section class="login-brand" aria-label="Student Information Management System">
+        <div class="brand"><partial name="_Brand" /></div>
+        <div class="login-identity">
+            <div class="login-brand-copy">Student Information<br />Management System</div>
+            <div class="login-emblem" aria-hidden="true"><partial name="_Icon" model="@("graduation-cap")" /></div>
+        </div>
+        <div class="login-art" aria-hidden="true"></div>
+    </section>
+    <section class="login-panel" aria-labelledby="login-title">
+        <div class="login-form panel">
+            <span class="login-key"><partial name="_Icon" model="@("lock-keyhole")" /></span>
+            <h1 id="login-title">Sign in</h1>
+            <p class="intro">Sign in with the account provided by your university.</p>
+            <form asp-action="Login" method="post" class="fields">
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+                <div class="field">
+                    <label asp-for="Email"></label>
+                    <div class="input-icon">
+                        <partial name="_Icon" model="@("mail")" />
+                        <input asp-for="Email" type="email" autocomplete="username" aria-describedby="login-email-error" />
+                    </div>
+                    <span asp-validation-for="Email" id="login-email-error" class="validation"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Password"></label>
+                    <div class="input-icon password-field">
+                        <partial name="_Icon" model="@("lock-keyhole")" />
+                        <input asp-for="Password" autocomplete="current-password" aria-describedby="login-password-error" />
+                        <partial name="_PasswordToggle" model='@((Html.IdFor(model => model.Password), "password"))' />
+                    </div>
+                    <span asp-validation-for="Password" id="login-password-error" class="validation"></span>
+                </div>
+                <button type="submit" class="button primary">Sign in</button>
+            </form>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/App_Data/
+.vs/
+.refactor-backup/
+demo-local/
+**/demo-seed.lock
+**/demo-seed.owner
+**/academic.lock
+*.user

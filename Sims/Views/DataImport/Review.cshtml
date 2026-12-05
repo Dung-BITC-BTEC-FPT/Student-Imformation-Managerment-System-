@@ -1,0 +1,20 @@
+@model BatchReview
+@{
+    ViewData["Title"] = Model.Confirmed ? "Import results" : "Review student import";
+}
+<header class="page-heading"><div><a class="back" asp-action="Index">Import / export</a><h1>@ViewData["Title"]</h1></div></header>
+<partial name="_DataTransferNavigation" />
+<partial name="_ImportSummary" model="Model" />
+<div class="form-actions section-field">
+    @if (!Model.Confirmed && Model.Accepted > 0)
+    {
+        <form asp-action="Confirm" method="post">
+            <input type="hidden" name="batchId" value="@Model.BatchId" />
+            <button type="submit" class="button primary">Import valid students</button>
+        </form>
+    }
+    @if (Model.Issues.Count > 0)
+    {
+        <a class="button secondary" asp-action="Errors" asp-route-batchId="@Model.BatchId" asp-route-confirmed="@Model.Confirmed">Download errors</a>
+    }
+</div>

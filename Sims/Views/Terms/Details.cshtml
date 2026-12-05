@@ -1,0 +1,17 @@
+@model TermPage
+@{ ViewData["Title"] = Model.Term.Name; }
+<header class="page-heading"><div><a class="back" asp-action="Index">Academic terms</a><h1>@Model.Term.Name</h1></div>
+    <div class="form-actions"><a class="button secondary" asp-action="EditTerm" asp-route-id="@Model.Term.Code">Edit term</a><a class="button danger-outline" asp-action="DeleteTerm" asp-route-id="@Model.Term.Code">Delete term</a></div></header>
+<section class="panel profile" aria-label="Term information">
+    <dl><div><dt>Code</dt><dd>@Model.Term.Code</dd></div><div><dt>Classes</dt><dd>@Model.ClassCount</dd></div><div><dt>Class Subjects</dt><dd>@Model.SectionCount</dd></div>
+        <div><dt>Students</dt><dd>@Model.StudentCount</dd></div><div><dt>Weekly Lessons</dt><dd>@Model.Lessons</dd></div><div><dt>Subjects Scheduled</dt><dd>@Model.ScheduledSubjects</dd></div>
+        <div><dt>Start</dt><dd>@Model.Term.StartDate.ToString("dd MMM yyyy")</dd></div><div><dt>Last Teaching Day</dt><dd>@Model.Term.LastTeachingDate.ToString("dd MMM yyyy")</dd></div>
+        @if (Model.Term.TeachingEndDate is { } last)
+        { <div><dt>Semester Break</dt><dd>@last.AddDays(1).ToString("dd MMM yyyy") – @Model.Term.EndDate.ToString("dd MMM yyyy")</dd></div> }
+    </dl>
+    <div class="form-actions section-field">
+        <a class="button primary" asp-controller="Classes" asp-action="Create" asp-route-term="@Model.Term.Code">Create Class in This Term</a>
+        <a class="button secondary" asp-controller="Classes" asp-action="Index" asp-route-term="@Model.Term.Code">View Classes</a>
+        <a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.Term.Code">View Timetable</a>
+    </div>
+</section>

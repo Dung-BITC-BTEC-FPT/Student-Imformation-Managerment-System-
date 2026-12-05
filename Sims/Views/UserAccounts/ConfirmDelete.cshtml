@@ -1,0 +1,13 @@
+@model AccountToDelete
+@{
+    ViewData["Title"] = "Delete account";
+}
+<header class="page-heading"><h1>Delete account</h1></header>
+<section class="panel profile" aria-label="Confirm account deletion">
+    <p>Permanently delete the sign-in account for <strong>@Model.Email</strong>?</p>
+    <p>The user will be signed out. Student profiles, enrollments and academic results are retained.</p>
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="form-actions section-field">
+        <a class="button secondary" asp-action="Index">Cancel</a>
+        <button type="submit" class="button danger">Permanently delete account</button>
+    </form>
+</section>

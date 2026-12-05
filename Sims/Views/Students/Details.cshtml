@@ -1,0 +1,91 @@
+@model StudentDetails
+@{
+    ViewData["Title"] = Model.CanAssign ? "Student profile" : "My profile";
+    string? PageLink(int number) => Model.CanAssign
+        ? Url.Action("Details", "Students", new { id = Model.Student.Id, page = number })
+        : Url.Action("Index", "Profile", new { page = number });
+    var pager = new Pager(Model.Assignments.Number,
+        Model.Assignments.HasPrevious ? PageLink(Model.Assignments.Number - 1) : null,
+        Model.Assignments.HasNext ? PageLink(Model.Assignments.Number + 1) : null);
+}
+<header class="page-heading">
+    <div>
+        @if (Model.CanAssign) { <a class="back" asp-controller="Students" asp-action="Index">Student list</a> }
+        <h1>@Model.Student.Name</h1>
+        <p class="intro">@Model.Student.Id · @Model.ProgramName</p>
+    </div>
+    @if (Model.CanAssign)
+    {
+        <div class="form-actions">
+            <a class="button secondary" asp-controller="Students" asp-action="Results" asp-route-id="@Model.Student.Id">Academic records</a>
+            <a class="button secondary" asp-controller="Students" asp-action="Edit" asp-route-id="@Model.Student.Id">Edit student</a>
+            <a class="button danger-outline" asp-controller="Students" asp-action="Delete" asp-route-id="@Model.Student.Id">Delete student</a>
+            @if (Model.Student.IsActive)
+            {
+                <a class="button primary" asp-controller="Classes" asp-action="Index" asp-route-studentId="@Model.Student.Id">Add to class</a>
+            }
+        </div>
+    }
+    else
+    {
+        <a class="button secondary" asp-controller="Learning" asp-action="Results">Academic records</a>
+    }
+</header>
+<section class="panel profile" aria-labelledby="personal-title">
+    <h2 id="personal-title">Student details</h2>
+    <dl>
+        <div><dt>Email</dt><dd>@Model.Student.Email</dd></div>
+        <div><dt>Gender</dt><dd>@Sims.Academics.ProfileGenders.Label(Model.Student.Gender)</dd></div>
+        <div><dt>Current class</dt><dd>@(Model.CurrentClass?.Code ?? "Not Assigned")</dd></div>
+        <div><dt>Date of birth</dt><dd>@Model.Student.BirthDate.ToString("dd MMM yyyy")</dd></div>
+        <div><dt>Status</dt><dd><span class="state @(Model.Student.IsActive ? "active" : "")">@(Model.Student.IsActive ? "Active" : "Inactive")</span></dd></div>
+        @if (Model.CanAssign)
+        {
+            <div><dt>Linked account</dt><dd>@(Model.LinkedEmail ?? "No linked account")
+                @if (Model.LinkedEmail is null && Model.Student.IsActive)
+                { <small class="cell-detail"><a asp-controller="UserAccounts" asp-action="Create" asp-route-studentId="@Model.Student.Id">Create Linked Account</a></small> }
+            </dd></div>
+        }
+        <div class="wide"><dt>Academic record</dt><dd class="prewrap">@(string.IsNullOrEmpty(Model.Student.AcademicRecord) ? "No information recorded." : Model.Student.AcademicRecord)</dd></div>
+    </dl>
+</section>
+<section class="panel table-panel section-panel" aria-label="Class memberships"><h2 class="table-title">Class History</h2>
+    @if (Model.Classes.Count == 0) { <p class="empty">No class memberships.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Class history table">
+            <table><thead><tr><th scope="col">Class</th><th scope="col">Starting Semester</th><th scope="col">Membership Ends Before</th></tr></thead><tbody>
+            @foreach (var item in Model.Classes)
+            {
+                <tr><td>
+                    @if (Model.CanAssign) { <a asp-controller="Classes" asp-action="Details" asp-route-id="@item.Class.Id" asp-route-term="@item.StartTermCode">@item.Class.Code · @item.Class.Name</a> }
+                    else { <a asp-controller="Learning" asp-action="Classes" asp-route-term="@item.StartTermCode">@item.Class.Code · @item.Class.Name</a> }
+                </td><td>@item.StartTermCode</td><td>@(item.EndTermCodeExclusive.Length == 0 ? "Ongoing" : item.EndTermCodeExclusive)</td></tr>
+            }
+            </tbody></table>
+        </div>
+    }
+</section>
+<section class="panel table-panel" aria-labelledby="assigned-title">
+    <h2 class="table-title" id="assigned-title">Assigned courses</h2>
+    @if (Model.Assignments.Items.Count == 0)
+    {
+        <p class="empty">No assigned courses on this page.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assigned courses table">
+            <table>
+                <thead><tr><th scope="col">Course code</th><th scope="col">Course name</th><th scope="col">Term</th><th scope="col">Section</th></tr></thead>
+                <tbody>
+                    @foreach (var entry in Model.Assignments.Items)
+                    {
+                        <tr><td>@entry.Section.CourseCode</td><td>@entry.CourseName</td><td>@entry.Section.TermCode</td><td>@entry.Section.Code</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>
+

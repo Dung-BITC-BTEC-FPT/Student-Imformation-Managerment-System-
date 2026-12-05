@@ -1,0 +1,19 @@
+@model ResultInput
+@{
+    ViewData["Title"] = "Academic result";
+}
+<header class="page-heading"><div><a class="back" asp-action="Details" asp-route-id="@Model.SectionId">Class details</a>
+    <h1>Academic result</h1><p class="intro">Student @Model.StudentId</p></div>
+</header>
+<form asp-action="Result" asp-route-id="@Model.SectionId" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <input asp-for="StudentId" type="hidden" />
+    <div class="field"><label asp-for="Grade"></label><select asp-for="Grade" asp-items="Html.GetEnumSelectList<Sims.Academics.ResultGrade>()" required>
+        <option value="">Choose a result</option>
+    </select></div>
+    <div class="field"><label asp-for="Remarks"></label><textarea asp-for="Remarks" rows="4" maxlength="2000"></textarea></div>
+    <div class="form-actions">
+        <button class="button primary" type="submit">Save result</button>
+        <a class="button secondary" asp-action="Details" asp-route-id="@Model.SectionId">Cancel</a>
+    </div>
+</form>

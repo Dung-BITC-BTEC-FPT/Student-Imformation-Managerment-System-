@@ -1,0 +1,40 @@
+@model AttendanceDayPage
+@{ ViewData["Title"] = "Attendance"; }
+<header class="page-heading"><div><h1>Attendance</h1><p class="intro">Select a teaching date and open a lesson roster.</p></div></header>
+<section class="panel table-panel" aria-label="Scheduled lessons">
+    <form asp-action="Index" method="get" class="search assessment-search">
+        <div class="semester-context attendance-filters">
+            <div class="field">
+                <label for="attendance-term">Semester</label>
+                <select id="attendance-term" name="term">
+                @foreach (var term in Model.Selection.Terms)
+                { <option value="@term.Code" selected="@(term.Code == Model.Selection.Selected?.Code)">@term.Name</option> }
+                </select>
+            </div>
+            <div class="field"><label for="attendance-date">Date</label><input type="date" name="date" id="attendance-date"
+                value="@Model.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required /></div>
+            <button class="button secondary">Show Lessons</button>
+        </div>
+    </form>
+    @if (Model.Lessons.Count == 0)
+    {
+        <p class="empty">No lessons are available for attendance on this date.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Attendance lessons">
+            <table class="list-table">
+                <thead><tr><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Time</th><th scope="col">Room</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Lessons)
+                {
+                    <tr><td>@item.Section.Section.ClassCode</td><td>@item.Section.CourseName</td>
+                        <td class="date-value">@item.Meeting.Start.ToString("HH:mm")–@item.Meeting.End.ToString("HH:mm")</td>
+                        <td>@item.Meeting.Room</td>
+                        <td><a class="button secondary" asp-action="Sheet" asp-route-id="@item.Meeting.Id" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">Open Roster</a></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

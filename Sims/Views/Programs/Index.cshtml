@@ -1,0 +1,32 @@
+@model IReadOnlyList<Sims.Academics.AcademicProgram>
+@{
+    ViewData["Title"] = "Academic programs";
+}
+<header class="page-heading">
+    <div><h1>Academic programs</h1><p class="intro">Manage the programs available for student registration and course assignment.</p></div>
+    <a asp-action="Create" class="button primary">Add a program</a>
+</header>
+<section class="panel table-panel" aria-label="Academic programs">
+    <form method="get" class="search"><label for="program-search">Find an academic program</label>
+        <div class="search-controls"><input id="program-search" name="q" type="search" value="@ViewData["Query"]" /><button class="button secondary">Search</button></div>
+    </form>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Academic programs table">
+        <table class="list-table">
+            <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var program in Model)
+                {
+                    <tr><td>@program.Code</td><td>@program.Name</td>
+                        <td><span class="state @(program.IsActive ? "active" : "")">@(program.IsActive ? "Active" : "Inactive")</span></td>
+                        <td class="form-actions">
+                            <a class="button secondary" asp-controller="Courses" asp-action="Index" asp-route-program="@program.Code" aria-label="View courses in @program.Code">View courses</a>
+                            <a class="button secondary" asp-controller="Students" asp-action="Index" asp-route-program="@program.Code">Students</a>
+                            <a class="button secondary" asp-controller="Classes" asp-action="Index" asp-route-program="@program.Code">Classes</a>
+                            <a class="button secondary" asp-action="Edit" asp-route-id="@program.Code" aria-label="Edit program @program.Code">Edit</a>
+                            <a class="button danger-outline" asp-action="Delete" asp-route-id="@program.Code" aria-label="Delete program @program.Code">Delete</a>
+                        </td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

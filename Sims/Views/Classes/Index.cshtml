@@ -1,0 +1,60 @@
+@model ClassDirectory
+@{
+    ViewData["Title"] = "Classes";
+    var student = (Sims.Academics.Student?)ViewData["RosterStudent"];
+    var progress = ViewData["Progress"] as string;
+    var status = (Sims.Academics.ClassStatus?)ViewData["ClassStatus"];
+}
+<header class="page-heading">
+    <div><h1>Classes</h1><p class="intro">Browse classes by program and semester.</p></div>
+    <div class="form-actions">
+        <a class="button primary" asp-action="Create" asp-route-term="@Model.Term">Create Class</a>
+        <a class="button secondary" asp-action="AssignStudents">Assign Students</a>
+        <a class="button secondary" asp-controller="Sections" asp-action="Index" asp-route-term="@Model.Term">View All Teaching Assignments</a>
+    </div>
+</header>
+<section class="panel table-panel" aria-label="Class directory">
+    <details open data-responsive-filters><summary class="filter-toggle">Filter Classes</summary>
+    <form class="search assessment-search" method="get">
+        @if (student is not null)
+        {
+            <p>Choose a class for @student.Name (@student.Id).</p>
+            <input type="hidden" name="studentId" value="@student.Id" />
+        }
+        <div class="assessment-filters">
+            <div class="field"><label for="class-search">Class code or name</label><input id="class-search" name="q" value="@Model.Query" type="search" /></div>
+            <div class="field"><label for="class-term">Academic Term</label><select id="class-term" name="term"><option value="">All terms</option>@foreach (var term in Model.Terms) { <option value="@term.Code" selected="@(term.Code == Model.Term)">@term.Name</option> }</select></div>
+            @if (student is null)
+            {
+                <div class="field"><label for="class-program">Academic Program</label><select id="class-program" name="program"><option value="">All programs</option>@foreach (var program in Model.Programs) { <option value="@program.Code" selected="@(program.Code == Model.Program)">@program.Name</option> }</select></div>
+            }
+            <div class="field"><label for="class-progress">Setup Progress</label><select id="class-progress" name="progress"><option value="">All statuses</option>
+                <option value="complete" selected="@(progress == "complete")">Setup complete</option><option value="incomplete" selected="@(progress == "incomplete")">Setup incomplete</option>
+                <option value="review" selected="@(progress == "review")">Needs review</option></select></div>
+            <div class="field"><label for="class-status">Class Status</label><select id="class-status" name="status"><option value="">All classes</option>
+                @foreach (var value in Enum.GetValues<Sims.Academics.ClassStatus>()) { <option value="@value" selected="@(status == value)">@value</option> }
+            </select></div>
+        </div>
+        <div class="form-actions filter-actions"><button class="button secondary">Apply Filters</button><a class="button secondary" asp-action="Index" asp-route-studentId="@student?.Id">Clear</a></div>
+    </form>
+    </details>
+    @if (Model.Items.Count == 0) { <p class="empty">No classes match these filters.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Class table">
+            <table>
+                <thead><tr><th scope="col">Class</th><th scope="col">Program</th><th scope="col">Academic Term</th><th scope="col">Students</th><th scope="col">Subjects</th><th scope="col">Setup Progress</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    <tr><td>@row.Group.Name<small class="cell-detail">@row.Group.Code · @row.Group.Status</small></td><td>@row.Program</td><td>@row.Term</td><td>@row.StudentCount</td><td>@row.Subjects.Count</td>
+                        <td><span class="state @(row.Progress.NextStep is null ? "active" : "")">@row.Progress.Status</span></td><td>
+                            @if (student is null) { <a asp-action="Details" asp-route-id="@row.Group.Id" asp-route-term="@Model.Term">Open Workspace</a> }
+                            else { <a asp-action="AssignStudents" asp-route-id="@row.Group.Id" asp-route-term="@Model.Term" asp-route-studentId="@student.Id">Choose class</a> }
+                        </td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

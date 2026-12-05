@@ -1,0 +1,19 @@
+@model FacultyInput
+@{ ViewData["Title"] = Model.Editing ? "Edit Faculty Profile" : "Add Faculty"; }
+<header class="page-heading"><div><a class="back" asp-action="Index">Faculty</a><h1>@ViewData["Title"]</h1></div></header>
+<form asp-action="@(Model.Editing ? "Edit" : "Create")" asp-route-id="@(Model.Editing ? Model.Id : null)" method="post" class="panel fields record-form">
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="form-grid">
+        @if (Model.Editing)
+        { <div class="field"><label asp-for="Id"></label><input asp-for="Id" readonly /></div> }
+        <div class="field"><label asp-for="Name"></label><input asp-for="Name" maxlength="120" required /></div>
+        <div class="field"><label asp-for="Email"></label><input asp-for="Email" type="email" maxlength="256" required /></div>
+        <div class="field"><label asp-for="Gender"></label><select asp-for="Gender" asp-items="Html.GetEnumSelectList<Sims.Academics.ProfileGender>()"></select></div>
+    </div>
+    @if (!Model.Editing) { <p class="intro">A faculty ID is assigned when you save the profile.</p> }
+    <div class="check"><input asp-for="IsActive" /><label asp-for="IsActive"></label></div>
+    <div class="form-actions">
+        <button class="button primary">Save Faculty Profile</button>
+        <a class="button secondary" asp-action="@(Model.Editing ? "Details" : "Index")" asp-route-id="@(Model.Editing ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

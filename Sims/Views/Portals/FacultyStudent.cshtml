@@ -1,0 +1,18 @@
+@model FacultyStudentProfile
+@{
+    ViewData["Title"] = "Class student";
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index" asp-route-term='@(Context.Request.Query["term"].ToString())'
+            asp-route-classId='@(Context.Request.Query["classId"].ToString())' asp-route-sectionId='@(Context.Request.Query["sectionId"].ToString())'
+            asp-route-q='@(Context.Request.Query["q"].ToString())' asp-route-page='@(Context.Request.Query["page"].ToString())'>My Students</a>
+        <h1>@Model.Student.Name</h1><p class="intro">@Model.Student.Id</p>
+    </div>
+</header>
+<section class="panel profile" aria-label="Student information">
+    <dl>
+        <div><dt>Email address</dt><dd>@Model.Student.Email</dd></div>
+        <div><dt>Academic program</dt><dd>@Model.ProgramName</dd></div>
+        <div><dt>Status</dt><dd>@(Model.Student.IsActive ? "Active" : "Inactive")</dd></div>
+    </dl>
+</section>

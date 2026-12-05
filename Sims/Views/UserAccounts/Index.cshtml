@@ -1,0 +1,76 @@
+@model AccountList
+@{
+    ViewData["Title"] = "User accounts";
+    var pager = new Pager(Model.Page.Number,
+        Model.Page.HasPrevious ? Url.Action("Index", new { q = Model.Query, role = Model.Role, isActive = Model.IsActive, page = Model.Page.Number - 1 }) : null,
+        Model.Page.HasNext ? Url.Action("Index", new { q = Model.Query, role = Model.Role, isActive = Model.IsActive, page = Model.Page.Number + 1 }) : null);
+}
+<header class="page-heading">
+    <div><h1>User accounts</h1><p class="intro">Search accounts, issue temporary passwords, and manage access.</p></div>
+    <div class="form-actions">
+        <a class="button secondary" asp-action="Bulk">Import accounts</a>
+        <a class="button primary" asp-action="Create">Create account</a>
+    </div>
+</header>
+<section class="panel table-panel" aria-label="User account directory">
+    <form asp-action="Index" method="get" role="search" class="search">
+        <label for="account-query">Find an account</label>
+        <div class="search-controls"><input id="account-query" name="q" type="search" value="@Model.Query" placeholder="Name, email, or student ID" />
+            <button class="button secondary" type="submit">Search</button>
+        </div>
+        <div class="filter-controls">
+            <div class="field">
+                <label for="account-role">Role</label>
+                <select id="account-role" name="role"><option value="">All roles</option>
+                    @foreach (var role in Roles.All) { <option value="@role" selected="@(Model.Role == role)">@role</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="account-status">Status</label>
+                <select id="account-status" name="isActive"><option value="">All statuses</option>
+                    <option value="true" selected="@(Model.IsActive == true)">Active</option>
+                    <option value="false" selected="@(Model.IsActive == false)">Inactive</option>
+                </select>
+            </div>
+        </div>
+    </form>
+    @if (Model.Page.Items.Count == 0)
+    {
+        <p class="empty">No matching accounts.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="User accounts table">
+            <table>
+                <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Linked Profile</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var account in Model.Page.Items)
+                    {
+                        <tr><td>@account.Name</td><td>@account.Email</td><td>@account.Role</td><td>@(account.StudentId ?? account.FacultyId ?? "—")</td>
+                            <td><span class="state @(account.IsActive ? "active" : "")">@(account.IsActive ? "Active" : "Inactive")</span>
+                                @if (account.MustChangePassword) { <div>Temporary password</div> }
+                            </td>
+                            <td class="form-actions">
+                                @if (account.Role != Roles.Administrator)
+                                {
+                                    <form asp-action="ChangeStatus" asp-route-id="@account.Id" method="post"
+                                          data-confirm="Change this account's access status?" data-confirm-label="Confirm">
+                                        <input type="hidden" name="active" value="@(!account.IsActive ? "true" : "false")" />
+                                        <button type="submit" class="button secondary">@(account.IsActive ? "Deactivate" : "Activate")</button>
+                                    </form>
+                                    <form asp-action="Reset" asp-route-id="@account.Id" method="post"
+                                          data-confirm="Reset the password and sign this user out of their existing sessions?" data-confirm-label="Reset password">
+                                        <button type="submit" class="button secondary">Reset password</button>
+                                    </form>
+                                    <a class="button danger-outline" asp-action="ConfirmDelete" asp-route-id="@account.Id"
+                                       aria-label="Delete account for @account.Email">Delete account</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

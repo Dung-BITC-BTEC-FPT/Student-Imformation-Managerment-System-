@@ -1,0 +1,7 @@
+@{
+    var exporting = ViewContext.RouteData.Values["controller"]?.ToString() == "DataExport";
+}
+<nav class="segmented" aria-label="Import and export">
+    <a asp-controller="DataImport" asp-action="Index" aria-current="@(!exporting ? "page" : null)">Import Data</a>
+    <a asp-controller="DataExport" asp-action="Index" aria-current="@(exporting ? "page" : null)">Export Data</a>
+</nav>

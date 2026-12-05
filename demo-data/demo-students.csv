@@ -1,0 +1,13 @@
+Id,Name,Email,BirthDate,ProgramCode,AcademicRecord,IsActive
+DEMO001,Nguyễn An Minh,demo.student01@example.test,2005-03-18,IT,,True
+DEMO002,Trần Hà My,demo.student02@example.test,2005-08-24,IT,,True
+DEMO003,Lê Đức Khang,demo.student03@example.test,2004-11-06,IT,,True
+DEMO004,Phạm Gia Hân,demo.student04@example.test,2006-01-30,IT,,True
+DEMO005,Võ Nhật Nam,demo.student05@example.test,2005-02-12,BUS,,True
+DEMO006,Đặng Bảo Ngọc,demo.student06@example.test,2005-06-27,BUS,,True
+DEMO007,Bùi Minh Quân,demo.student07@example.test,2004-09-15,BUS,,True
+DEMO008,Đỗ Quỳnh Anh,demo.student08@example.test,2006-04-08,BUS,,True
+DEMO009,Hồ Thanh Trúc,demo.student09@example.test,2005-07-19,DES,,True
+DEMO010,Ngô Thiên Phúc,demo.student10@example.test,2005-10-22,DES,,True
+DEMO011,Dương Tú Uyên,demo.student11@example.test,2004-12-11,DES,,True
+DEMO012,Lý Hải Đăng,demo.student12@example.test,2006-05-03,DES,,True

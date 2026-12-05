@@ -1,0 +1,35 @@
+@model FacultySection
+@{
+    ViewData["Title"] = Model.Section.Code;
+    var pager = new Pager(Model.Students.Number,
+        Model.Students.HasPrevious ? Url.Action("Details", new { id = Model.Section.Id, page = Model.Students.Number - 1 }) : null,
+        Model.Students.HasNext ? Url.Action("Details", new { id = Model.Section.Id, page = Model.Students.Number + 1 }) : null);
+}
+<header class="page-heading"><div><a class="back" asp-action="Index" asp-route-term="@Model.Section.TermCode" asp-route-classId="@Model.Section.ClassId">Student Results</a>
+    <h1>@Model.Section.Code</h1><p class="intro">@Model.CourseName</p></div>
+    <a class="button primary" asp-controller="Assignments" asp-action="Create" asp-route-section="@Model.Section.Id">Create Assignment</a>
+</header>
+<section class="panel table-panel" aria-label="Enrolled students and results">
+    <h2 class="table-title">Enrolled students</h2>
+    @if (Model.Students.Items.Count == 0)
+    {
+        <p class="empty">No students on this page.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Student results">
+            <table><thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Result</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var entry in Model.Students.Items)
+                    {
+                        <tr><td><a asp-controller="MyStudents" asp-action="Details" asp-route-id="@entry.Student.Id">@entry.Student.Id</a></td><td>@entry.Student.Name</td><td>@entry.Student.Email</td>
+                            <td>@(entry.Result?.Result.ToString() ?? "Not Recorded")</td>
+                            <td><a asp-action="Result" asp-route-id="@Model.Section.Id" asp-route-studentId="@entry.Student.Id">@(entry.Result is null ? "Enter result" : "Edit result")</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

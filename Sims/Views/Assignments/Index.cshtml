@@ -1,0 +1,68 @@
+@using Sims.Academics
+@model AssessmentList
+@{
+    ViewData["Title"] = Model.GradesOnly ? "My Grades" : Model.IsStudent ? "My Assignments" : "Assignments";
+    var listAction = Model.GradesOnly ? "MyGrades" : "Index";
+    string? PageLink(int page) => Url.Action(listAction, new { Model.Term, Model.Group, Model.Course, q = Model.Query, Model.Status, page });
+    var pager = new Pager(Model.Page, Model.Page > 1 ? PageLink(Model.Page - 1) : null, Model.HasNext ? PageLink(Model.Page + 1) : null);
+}
+<header class="page-heading">
+    <div><h1>@ViewData["Title"]</h1></div>
+    @if (Model.IsFaculty) { <a class="button primary" asp-action="Create">Create Assignment</a> }
+</header>
+<section class="panel table-panel" aria-label="Assignments">
+    <details open data-responsive-filters><summary class="filter-toggle">Filter Assignments</summary>
+    <form method="get" asp-action="@listAction" class="search assessment-search">
+        <partial name="_AssessmentFilters" model="Model" />
+        <div class="assessment-filter-extra">
+            @if (Model.IsStudent && !Model.GradesOnly)
+            {
+                <div class="field"><label for="assignment-status">Status</label><select id="assignment-status" name="status">
+                    <option value="">All statuses</option>
+                    <option value="pending" selected="@(Model.Status == "pending")">Not Submitted</option>
+                    <option value="submitted" selected="@(Model.Status == "submitted")">Awaiting Grade</option>
+                    <option value="late" selected="@(Model.Status == "late")">Deadline Passed</option>
+                    <option value="graded" selected="@(Model.Status == "graded")">Graded</option>
+                </select></div>
+            }
+            <div class="form-actions"><button class="button secondary">Apply Filters</button><a class="button secondary" asp-action="@listAction">Clear</a></div>
+        </div>
+    </form>
+    </details>
+    @if (Model.Items.Count == 0)
+    {
+        <p class="empty">@(Model.Available.Count == 0 ? "No assignments are available yet." : "No assignments match the selected filters.")</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assignment list">
+            <table class="assessment-table">
+                <thead><tr><th scope="col">Assignment</th><th scope="col">Class &amp; Subject</th><th scope="col">Deadline (UTC+7)</th><th scope="col">Status</th>
+                    @if (Model.IsStudent) { <th scope="col">Score</th> }
+                    @if (Model.GradesOnly) { <th scope="col">Grade Updated</th> }
+                </tr></thead>
+                <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    var deadlinePassed = Model.Now >= row.Assignment.DueAtUtc;
+                    var status = Model.IsStudent
+                        ? row.Grade is not null ? "Graded" : row.Submission is not null ? "Submitted" : deadlinePassed ? "Deadline Passed" : "Not Submitted"
+                        : row.Assignment.Status == AssignmentStatus.Draft ? "Draft" : deadlinePassed ? "Deadline Passed" : "Open";
+                    <tr>
+                        <td><a asp-action="Details" asp-route-id="@row.Assignment.Id">@row.Assignment.Title</a><small class="cell-detail">@row.Section.TermCode</small></td>
+                        <td>@row.Subject<small class="cell-detail">@row.Section.ClassCode</small></td>
+                        <td class="date-value">@BusinessTime.Display(row.Assignment.DueAtUtc)</td>
+                        <td><span class="state @(status is "Open" or "Graded" or "Submitted" ? "active" : null)">@status</span></td>
+                        @if (Model.IsStudent)
+                        {
+                            <td class="date-value">@(row.Grade is { } grade ? $"{grade.Score:0.##} / {row.Assignment.MaxScore:0.##}" : "Not Graded")</td>
+                        }
+                        @if (Model.GradesOnly) { <td class="date-value">@BusinessTime.Display(row.Grade!.GradedAtUtc)</td> }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

@@ -1,0 +1,40 @@
+@model SectionPage
+@{
+    ViewData["Title"] = Model.Section.Code;
+    var id = Model.Section.Id;
+    var group = (Sims.Academics.StudentClass?)ViewData["Class"];
+    var setup = ViewData["Setup"] is true;
+    var grades = ((int Passed, int Failed))ViewData["Results"]!;
+    var faculty = (IReadOnlyList<FacultyOption>)ViewData["Faculty"]!;
+    var pager = new Pager(Model.Roster.Number,
+        Model.Roster.HasPrevious ? Url.Action("Details", new { id, setup, page = Model.Roster.Number - 1 }) : null,
+        Model.Roster.HasNext ? Url.Action("Details", new { id, setup, page = Model.Roster.Number + 1 }) : null);
+}
+<header class="page-heading"><div>@if (setup) { <a class="back" asp-action="Create" asp-route-term="@Model.Term.Code" asp-route-classId="@Model.Section.ClassId" asp-route-setup="true">Back to Subjects &amp; Teachers</a> }
+        else { <a class="back" asp-controller="Classes" asp-action="Details" asp-route-id="@Model.Section.ClassId" asp-route-tab="sections">Class Workspace</a> }<h1>@Model.Section.Code</h1><p class="intro">@Model.CourseName · @group?.Name · @Model.Term.Name</p></div>
+    <div class="form-actions"><a class="button secondary" asp-controller="Classes" asp-action="Details" asp-route-id="@Model.Section.ClassId" asp-route-tab="students">View Class Students</a>
+        <a class="button primary" asp-controller="Timetable" asp-action="CreateSchedule" asp-route-term="@Model.Term.Code" asp-route-classId="@Model.Section.ClassId" asp-route-sectionId="@id" asp-route-origin="@(setup ? "setup" : "subjects")">Create schedule</a>
+        <a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@Model.Term.Code" asp-route-classId="@Model.Section.ClassId" asp-route-sectionId="@id" asp-route-origin="@(setup ? "setup" : "subjects")">View timetable</a>
+        <a class="button danger-outline" asp-action="DeleteSection" asp-route-id="@id">Delete Subject Assignment</a></div>
+</header>
+<section class="panel profile" aria-label="Subject settings">
+    <form asp-action="Rename" asp-route-id="@id" asp-route-setup="@setup" method="post" class="section-field">
+        <label for="section-code">Subject Assignment Code</label><div class="search-controls"><input id="section-code" name="Code" value="@Model.Section.Code" maxlength="30" required /><button class="button secondary">Save Assignment Code</button></div>
+    </form>
+    <form asp-action="SetFaculty" asp-route-id="@id" asp-route-setup="@setup" method="post" class="section-field">
+        <label for="section-faculty">Assigned Teacher</label><div class="search-controls"><select id="section-faculty" name="facultyId" required>
+            <option value="">Select a teacher</option>@foreach (var item in faculty) { <option value="@item.Id" selected="@(item.Id == Model.Section.FacultyId)">@item.Name · @item.Email</option> }</select>
+            <button class="button secondary">Change Teacher</button></div>
+    </form>
+    <dl><div><dt>Course</dt><dd>@Model.CourseName (@Model.Section.CourseCode)</dd></div>
+        <div><dt>Teacher</dt><dd>@(ViewData["Teacher"] ?? "Unavailable") @if (ViewData["TeacherActive"] is not true) { <span class="state">Needs review</span> }</dd></div>
+        <div><dt>Class Students</dt><dd>@ViewData["StudentCount"]</dd></div>
+        <div><dt>Weekly Lessons</dt><dd>@Model.Meetings.Count</dd></div>
+        <div><dt>Results</dt><dd>@grades.Passed Pass · @grades.Failed Fail · @Math.Max(0, (int)ViewData["StudentCount"]! - grades.Passed - grades.Failed) Not Recorded</dd></div></dl>
+</section>
+<section class="panel profile" aria-label="Class roster">
+    <h2>Enrolled students</h2>
+    @if (Model.Roster.Items.Count == 0) { <p class="empty">No students on this page.</p> }
+    else { <ul>@foreach (var student in Model.Roster.Items) { <li><a asp-controller="Students" asp-action="Details" asp-route-id="@student.Id">@student.Id · @student.Name</a></li> }</ul> }
+    <partial name="_Pager" model="pager" />
+</section>

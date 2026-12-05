@@ -1,0 +1,56 @@
+@model AssignmentForm
+@{
+    ViewData["Title"] = Model.Id is null ? "Create Assignment" : "Edit Assignment";
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Assignments</a><h1>@ViewData["Title"]</h1></div>
+</header>
+@if (Model.Sections.Count == 0)
+{
+    <section class="panel message-panel"><h2>No teaching assignments</h2><p>An administrator must assign a subject to your account first.</p></section>
+}
+else
+{
+    <form method="post" asp-action="Save" enctype="multipart/form-data" class="panel record-form fields">
+        <input asp-for="Id" type="hidden" />
+        <input asp-for="ExpectedUpdate" type="hidden" asp-format="{0:O}" />
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        @if (Model.Id is null)
+        {
+            <div class="field"><label asp-for="SectionId">Semester · Class · Subject</label>
+                <select asp-for="SectionId" required>
+                    <option value="">Select a teaching assignment</option>
+                    @foreach (var entry in Model.Sections)
+                    {
+                        <option value="@entry.Section.Id">@entry.Section.TermCode · @entry.Section.ClassCode · @entry.CourseName</option>
+                    }
+                </select>
+            </div>
+        }
+        else
+        {
+            <input asp-for="SectionId" type="hidden" />
+            var teaching = Model.Sections.FirstOrDefault(item => item.Section.Id == Model.SectionId);
+            @if (teaching is not null)
+            {
+                <p class="intro">@teaching.Section.TermCode · @teaching.Section.ClassCode · @teaching.CourseName</p>
+            }
+        }
+        <div class="field"><label asp-for="Title"></label><input asp-for="Title" maxlength="150" required /></div>
+        <div class="field"><label asp-for="Description">Instructions</label><textarea asp-for="Description" rows="6" maxlength="5000" required></textarea></div>
+        <div class="form-grid">
+            <div class="field"><label asp-for="Deadline"></label><input asp-for="Deadline" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" required /></div>
+            <div class="field"><label asp-for="MaxScore"></label><input asp-for="MaxScore" type="number" min="0.01" max="1000" step="0.01" required /></div>
+        </div>
+        <div class="field">
+            <label asp-for="Brief">@(Model.Id is null ? "Assignment brief (optional)" : "Replace assignment brief (optional)")</label>
+            <input asp-for="Brief" type="file" accept=".pdf,.docx" aria-describedby="brief-hint" />
+            <small id="brief-hint">PDF or DOCX</small>
+        </div>
+        <div class="form-actions">
+            <button class="button primary">@(Model.Id is null ? "Save Draft" : "Save Changes")</button>
+            @if (Model.Id is { } id) { <a class="button secondary" asp-action="Details" asp-route-id="@id">Cancel</a> }
+            else { <a class="button secondary" asp-action="Index">Cancel</a> }
+        </div>
+    </form>
+}

@@ -1,0 +1,21 @@
+@model MeetingInput
+@{
+    var currentSection = (Sims.Academics.Section)ViewData["Section"]!;
+    var meetingId = (Guid?)ViewData["MeetingId"];
+    var title = meetingId.HasValue ? "Edit schedule" : "Create schedule";
+    ViewData["Title"] = title;
+    var back = ViewData["ContextBack"] as string;
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index" asp-route-term="@currentSection.TermCode" asp-route-sectionId="@currentSection.Id" asp-route-classId="@currentSection.ClassId" asp-route-view="@ViewData["ReturnView"]" asp-route-date="@ViewData["ReturnDate"]" asp-route-facultyId="@ViewData["ReturnFaculty"]">Timetable</a><h1>@title</h1><p class="intro">@currentSection.Code · @ViewData["Course"]</p></div>
+</header>
+<form asp-action="Meeting" asp-route-id="@currentSection.Id" asp-route-origin="@ViewData["Origin"]" asp-route-view="@ViewData["ReturnView"]" asp-route-date="@ViewData["ReturnDate"]" asp-route-facultyId="@ViewData["ReturnFaculty"]" method="post" class="panel fields record-form">
+    @if (meetingId.HasValue) { <input type="hidden" name="meetingId" value="@meetingId" /> }
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <partial name="_MeetingFields" model="Model" />
+    <div class="form-actions">
+        <button class="button primary" type="submit">Save Lesson</button>
+        @if (back is not null) { <a class="button secondary" href="@back">Cancel</a> }
+        else { <a class="button secondary" asp-action="Index" asp-route-term="@currentSection.TermCode" asp-route-sectionId="@currentSection.Id" asp-route-classId="@currentSection.ClassId" asp-route-view="@ViewData["ReturnView"]" asp-route-date="@ViewData["ReturnDate"]" asp-route-facultyId="@ViewData["ReturnFaculty"]">Cancel</a> }
+    </div>
+</form>

@@ -1,0 +1,40 @@
+@model AssessmentList
+<div class="assessment-filters">
+    <div class="field">
+        <label for="assessment-term">Semester</label>
+        <select id="assessment-term" name="term">
+            <option value="">All semesters</option>
+            @foreach (var term in Model.Available.Select(item => item.Section.TermCode).Distinct().Order())
+            {
+                <option value="@term" selected="@(term == Model.Term)">@term</option>
+            }
+        </select>
+    </div>
+    @if (!Model.IsStudent)
+    {
+        <div class="field">
+            <label for="assessment-class">Class</label>
+            <select id="assessment-class" name="group">
+                <option value="">All classes</option>
+                @foreach (var group in Model.Available.Select(item => new { item.Section.ClassId, item.Section.ClassCode }).Distinct().OrderBy(item => item.ClassCode))
+                {
+                    <option value="@group.ClassId" selected="@(group.ClassId == Model.Group)">@group.ClassCode</option>
+                }
+            </select>
+        </div>
+    }
+    <div class="field">
+        <label for="assessment-course">Subject</label>
+        <select id="assessment-course" name="course">
+            <option value="">All subjects</option>
+            @foreach (var course in Model.Available.Select(item => new { item.Section.CourseCode, item.Subject }).Distinct().OrderBy(item => item.Subject))
+            {
+                <option value="@course.CourseCode" selected="@(course.CourseCode == Model.Course)">@course.Subject</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label for="assessment-query">Search</label>
+        <input id="assessment-query" name="q" type="search" value="@Model.Query" />
+    </div>
+</div>

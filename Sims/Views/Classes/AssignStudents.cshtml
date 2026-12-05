@@ -1,0 +1,44 @@
+@model ClassPage?
+@{
+    ViewData["Title"] = "Assign Students";
+    var available = (IReadOnlyList<Sims.Academics.StudentClass>)ViewData["AssignmentClasses"]!;
+    var group = Model?.Workspace.Group;
+}
+<header class="page-heading"><div><h1>Assign Students</h1><p class="intro">Choose a class and add students from its academic program.</p></div>
+    <a class="button secondary" asp-action="Index">Class List</a>
+</header>
+<div class="work-stack">
+    <form asp-action="AssignStudents" asp-route-id="" method="get" class="panel search semester-context assign-context">
+        <div class="field"><label for="assign-class">Class</label><select id="assign-class" name="id" required>
+            <option value="">Choose a class</option>
+            @foreach (var item in available)
+            { <option value="@item.Id" selected="@(item.Id == group?.Id)">@item.Code · @item.Name</option> }
+        </select></div>
+        <button class="button secondary">Open Class</button>
+    </form>
+    @if (Model is not null && group is not null)
+    {
+        <form asp-action="AssignStudents" asp-route-id="@group.Id" method="get" class="panel search semester-context assign-context">
+            <div class="field"><label for="assign-term">Effective semester</label><select id="assign-term" name="term">
+                @foreach (var term in Model.Terms)
+                { <option value="@term.Code" selected="@(term.Code == Model.TermCode)">@term.Name</option> }
+            </select></div>
+            <button class="button secondary">Change Semester</button>
+        </form>
+        <form method="post" asp-action="AddStudents" asp-route-id="@group.Id" asp-route-assigning="true" class="panel record-form fields">
+            <input type="hidden" name="term" value="@Model.TermCode" />
+            <div><h2>@group.Code · @Model.Workspace.Program</h2>
+                <p class="intro">@Model.Workspace.StudentCount enrolled this semester</p>
+            </div>
+            <div asp-validation-summary="All" class="validation" role="alert"></div>
+            <partial name="_StudentPicker" model="@((StudentPicker?)ViewData["Picker"] ?? new StudentPicker(group.ProgramCode, Model.TermCode, []))" />
+            <div class="form-actions"><button class="button primary">Assign Selected Students</button>
+                <a class="button secondary" asp-action="Details" asp-route-id="@group.Id" asp-route-tab="students" asp-route-term="@Model.TermCode">View Roster</a>
+            </div>
+        </form>
+    }
+    else if (available.Count == 0)
+    {
+        <div class="panel empty">Create an active class to assign students.</div>
+    }
+</div>

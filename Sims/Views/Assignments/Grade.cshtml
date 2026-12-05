@@ -1,0 +1,25 @@
+@model AssessmentGradeForm
+@{
+    ViewData["Title"] = Model.GradeVersion == 0 ? "Grade Submission" : "Edit Grade";
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Details" asp-route-id="@Model.AssignmentId">Back to assignment</a><h1>@ViewData["Title"]</h1>
+        <p class="intro">@Model.StudentName · @Model.AssignmentTitle</p></div>
+    <a class="button secondary" asp-action="Download" asp-route-id="@Model.AssignmentId" asp-route-submission="@Model.SubmissionId">Download Submission</a>
+</header>
+<form method="post" asp-action="Grade" class="panel record-form fields">
+    <input asp-for="AssignmentId" type="hidden" />
+    <input asp-for="SubmissionId" type="hidden" />
+    <input asp-for="SubmissionVersion" type="hidden" />
+    <input asp-for="GradeVersion" type="hidden" />
+    <div asp-validation-summary="All" class="validation" role="alert"></div>
+    <div class="field score-input"><label asp-for="Score">Score out of @Model.Maximum.ToString("0.##")</label>
+        <input asp-for="Score" type="number" min="0" max="@Model.Maximum.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" required />
+    </div>
+    <div class="field"><label asp-for="Feedback">Feedback visible to the student</label><textarea asp-for="Feedback" rows="5" maxlength="4000"></textarea></div>
+    @if (Model.GradeVersion > 0)
+    {
+        <div class="field"><label asp-for="Reason">Reason for changing the grade</label><textarea asp-for="Reason" rows="3" maxlength="500" required></textarea></div>
+    }
+    <div class="form-actions"><button class="button primary">Save Grade</button><a class="button secondary" asp-action="Details" asp-route-id="@Model.AssignmentId">Cancel</a></div>
+</form>

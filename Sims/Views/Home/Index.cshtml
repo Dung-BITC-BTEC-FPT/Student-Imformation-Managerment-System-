@@ -1,0 +1,84 @@
+@using System.Globalization
+@model DashboardPage
+@{
+    ViewData["Title"] = "Dashboard";
+    var semester = Model.Selection.Selected;
+}
+<div class="campus-dashboard">
+    <header class="welcome-card">
+        <div class="welcome-copy">
+            <p class="welcome-role"><partial name="_Icon" model="@("graduation-cap")" /> @Model.RoleLabel</p>
+            <h1>Hello, @Model.Greeting</h1>
+            <p>@Model.Today.ToString("dddd, dd MMMM yyyy")</p>
+        </div>
+        @if (semester is not null)
+        {
+            <form asp-action="Index" method="get" class="welcome-term">
+                <label for="dashboard-semester">Academic semester</label>
+                <div class="welcome-controls">
+                    <select id="dashboard-semester" name="term">
+                        @foreach (var option in Model.Selection.Terms)
+                        { <option value="@option.Code" selected="@(option.Code == semester.Code)">@option.Name</option> }
+                    </select>
+                    <button class="button primary">Apply</button>
+                </div>
+                <span>@semester.StartDate.ToString("dd MMM") – @semester.EndDate.ToString("dd MMM yyyy")</span>
+            </form>
+        }
+    </header>
+
+    <section class="metric-grid campus-metrics" aria-label="Overview">
+        @foreach (var metric in Model.Metrics)
+        {
+            <div class="metric-card @metric.Tone">
+                <span class="metric-label">@metric.Label</span>
+                <strong>@metric.Count.ToString("N0")</strong>
+                <span class="metric-icon" aria-hidden="true"><partial name="_Icon" model="@metric.Icon" /></span>
+            </div>
+        }
+    </section>
+
+    <div class="campus-chart-grid">
+        @foreach (var chart in Model.Charts)
+        {
+            var highest = Math.Max(1, chart.Bars.Select(item => item.Count).DefaultIfEmpty(0).Max());
+            <section class="panel campus-chart @chart.Tone" aria-label="@chart.Title">
+                <div class="section-heading"><h2>@chart.Title</h2><span class="cell-meta">@chart.Unit</span></div>
+                @if (chart.Bars.Count == 0) { <p class="empty">No data for this chart yet.</p> }
+                else
+                {
+                    <ul class="chart-bars">
+                        @foreach (var bar in chart.Bars)
+                        {
+                            var size = (100m * bar.Count / highest).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+                            <li><span>@bar.Label</span><strong>@bar.Count.ToString("N0")</strong>
+                                <span class="chart-track" aria-hidden="true"><span class="chart-fill" style="--bar-size: @size"></span></span></li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    </div>
+
+    <section class="panel schedule-panel" aria-labelledby="campus-upcoming">
+        <div class="section-heading"><h2 id="campus-upcoming">Upcoming Lessons</h2>
+            <a class="button secondary" asp-controller="Timetable" asp-action="Calendar" asp-route-term="@semester?.Code">Open Timetable</a>
+        </div>
+        @if (Model.Meetings.Count == 0)
+        { <p class="empty">No upcoming lessons in this semester.</p> }
+        else
+        {
+            <ul class="agenda-list">
+            @foreach (var item in Model.Meetings)
+            {
+                <li class="agenda-item">
+                    <span class="agenda-day">@item.Date.ToString("dd MMM")</span>
+                    <div class="agenda-course"><strong>@item.Entry.Section.CourseName</strong>
+                        <span>@item.Entry.Section.Section.ClassCode · @item.Entry.Meeting.Room</span></div>
+                    <span class="agenda-time">@item.Entry.Meeting.Start.ToString("HH:mm")–@item.Entry.Meeting.End.ToString("HH:mm")</span>
+                </li>
+            }
+            </ul>
+        }
+    </section>
+</div>

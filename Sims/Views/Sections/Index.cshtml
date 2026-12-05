@@ -1,0 +1,70 @@
+@model SectionsPage
+@{
+    ViewData["Title"] = "Teaching Assignments";
+    var term = Model.Selection.Selected;
+    var classId = ViewData["ClassId"] as Guid?;
+    var query = ViewData["Query"] as string;
+    var facultyId = ViewData["FacultyId"] as string;
+    var teachers = (IReadOnlyList<FacultyOption>)ViewData["Teachers"]!;
+    var teacherNames = (IReadOnlyDictionary<string, string>)ViewData["TeacherNames"]!;
+    var students = (IReadOnlyDictionary<Guid, int>)ViewData["ClassSizes"]!;
+    var lessons = (IReadOnlyDictionary<Guid, int>)ViewData["LessonCounts"]!;
+}
+<header class="page-heading">
+    <div><h1>Teaching Assignments</h1><p class="intro">Find organized subjects, assigned teachers and their schedule status.</p></div>
+    <div class="form-actions">
+        <a class="button secondary" asp-controller="Terms" asp-action="Index">Academic terms</a>
+        @if (term is not null)
+        {
+            <a class="button primary" asp-action="Create" asp-route-term="@term.Code" asp-route-classId="@classId"><partial name="_Icon" model="@("plus")" />Assign Subjects &amp; Teachers</a>
+        }
+    </div>
+</header>
+<section class="panel table-panel" aria-label="Teaching Assignments by term">
+    @if (term is not null)
+    {
+        <form asp-action="Index" method="get" class="search filter-controls" data-term-class-filter>
+            <div class="field"><label for="section-list-query">Subject name or assignment code</label><input id="section-list-query" name="q" type="search" value="@query" /></div>
+            <div class="field"><label for="section-list-term">Term</label><select name="term" id="section-list-term">@foreach (var item in Model.Selection.Terms) { <option value="@item.Code" selected="@(item.Code == term.Code)">@item.Name</option> }</select></div>
+            <div class="field"><label for="section-list-class">Class</label><select name="classId" id="section-list-class"><option value="">All classes</option>@foreach (var item in (IReadOnlyList<Sims.Academics.StudentClass>)ViewData["Classes"]!) { <option value="@item.Id" selected="@(item.Id == classId)">@item.Code</option> }</select></div>
+            <div class="field"><label for="teaching-faculty">Teacher</label><select id="teaching-faculty" name="facultyId"><option value="">All teachers</option>@foreach (var teacher in teachers) { <option value="@teacher.Id" selected="@(teacher.Id == facultyId)">@teacher.Name</option> }</select></div>
+            <button class="button secondary">Filter assignments</button>
+        </form>
+    }
+    @if (term is null || Model.Sections is not { } sections)
+    {
+        <p class="empty">Create an academic term to start adding subject assignments.</p>
+    }
+    else
+    {
+        var pager = new Pager(sections.Number,
+            sections.HasPrevious ? Url.Action("Index", new { term = term.Code, classId, q = query, facultyId, page = sections.Number - 1 }) : null,
+            sections.HasNext ? Url.Action("Index", new { term = term.Code, classId, q = query, facultyId, page = sections.Number + 1 }) : null);
+        @if (sections.Items.Count == 0)
+        {
+            <p class="empty">No subject assignments on this page.</p>
+        }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Teaching assignments table">
+                <table>
+                    <thead><tr><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Assigned Teacher</th><th scope="col">Students</th><th scope="col">Schedule</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in sections.Items)
+                        {
+                            <tr>
+                                <td><a asp-controller="Classes" asp-action="Details" asp-route-id="@item.Section.ClassId">@item.Section.ClassCode</a></td>
+                                <td>@item.CourseName <small>@item.Section.Code</small></td>
+                                <td>@(teacherNames.GetValueOrDefault(item.Section.FacultyId) ?? "Unavailable")</td>
+                                <td>@students.GetValueOrDefault(item.Section.ClassId)</td>
+                                <td>@(lessons.TryGetValue(item.Section.Id, out var count) ? $"{count} lessons" : "Needs schedule")</td>
+                                <td><a asp-action="Details" asp-route-id="@item.Section.Id">Manage Subject</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <partial name="_Pager" model="pager" />
+    }
+</section>

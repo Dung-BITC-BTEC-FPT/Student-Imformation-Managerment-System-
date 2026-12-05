@@ -1,0 +1,53 @@
+@model SubmissionReview
+@{
+    ViewData["Title"] = "Submissions";
+    var filters = new AssessmentList([], Model.Available, Model.Term, Model.Group, Model.Course, Model.Query, false, true, default);
+    string? PageLink(int page) => Url.Action("Submissions", new { Model.Term, Model.Group, Model.Course, Model.AssignmentId, q = Model.Query, Model.Graded, page });
+    var pager = new Pager(Model.Page.Number, Model.Page.HasPrevious ? PageLink(Model.Page.Number - 1) : null, Model.Page.HasNext ? PageLink(Model.Page.Number + 1) : null);
+}
+<header class="page-heading"><h1>Submissions</h1><a class="button secondary" asp-action="Grades">View Assignment Grades</a></header>
+<section class="panel table-panel" aria-label="Submission review">
+    <details open data-responsive-filters><summary class="filter-toggle">Filter Submissions</summary>
+    <form method="get" asp-action="Submissions" class="search assessment-search">
+        <partial name="_AssessmentFilters" model="filters" />
+        <div class="assessment-filter-extra">
+            <div class="field"><label for="submission-assignment">Assignment</label><select id="submission-assignment" name="assignmentId">
+                <option value="">All assignments</option>
+                @foreach (var item in Model.Available.OrderBy(item => item.Assignment.Title))
+                {
+                    <option value="@item.Assignment.Id" selected="@(item.Assignment.Id == Model.AssignmentId)">@item.Assignment.Title · @item.Section.ClassCode</option>
+                }
+            </select></div>
+            <div class="field"><label for="submission-grade">Grading status</label><select id="submission-grade" name="graded">
+                <option value="">All submissions</option><option value="true" selected="@(Model.Graded == true)">Graded</option>
+                <option value="false" selected="@(Model.Graded == false)">Awaiting Grade</option>
+            </select></div>
+            <div class="form-actions"><button class="button secondary">Apply Filters</button><a class="button secondary" asp-action="Submissions">Clear</a></div>
+        </div>
+    </form>
+    </details>
+    @if (Model.Page.Items.Count == 0) { <p class="empty">No submissions match the selected filters.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Submission list">
+            <table class="assessment-table">
+                <thead><tr><th scope="col">Student</th><th scope="col">Assignment</th><th scope="col">Submitted (UTC+7)</th><th scope="col">Grading Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Page.Items)
+                    {
+                        <tr><td>@item.Student.Name<small class="cell-detail">@item.Student.Id</small></td>
+                            <td><a asp-action="Details" asp-route-id="@item.Assignment.Id">@item.Assignment.Title</a><small class="cell-detail">@item.Section.ClassCode · @item.Section.CourseCode</small></td>
+                            <td class="date-value">@BusinessTime.Display(item.Submission.SubmittedAtUtc)</td>
+                            <td><span class="state @(item.Grade is null ? null : "active")">@(item.Grade is null ? "Awaiting Grade" : "Graded")</span></td>
+                            <td><div class="form-actions">
+                                <a asp-action="Download" asp-route-id="@item.Assignment.Id" asp-route-submission="@item.Submission.Id">Download</a>
+                                <a asp-action="Grade" asp-route-id="@item.Assignment.Id" asp-route-submission="@item.Submission.Id">@(item.Grade is null ? "Grade" : "Edit Grade")</a>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

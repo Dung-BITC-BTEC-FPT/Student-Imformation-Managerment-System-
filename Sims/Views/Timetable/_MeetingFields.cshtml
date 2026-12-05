@@ -1,0 +1,17 @@
+@model MeetingInput
+<div class="field">
+    <label asp-for="Day"></label>
+    <select asp-for="Day" required>
+        <option value="">Select a day</option>
+        @foreach (var day in Enum.GetValues<DayOfWeek>().OrderBy(day => ((int)day + 6) % 7))
+        {
+            <option value="@day">@day</option>
+        }
+    </select>
+</div>
+<div class="form-grid">
+    <div class="field"><label asp-for="Start"></label><input asp-for="Start" type="time" asp-format="{0:HH:mm}" required /></div>
+    <div class="field"><label asp-for="End"></label><input asp-for="End" type="time" asp-format="{0:HH:mm}" required /></div>
+</div>
+<div class="field"><label asp-for="Room"></label><select asp-for="Room" data-schedule-rooms required><option value="">Select a room</option>
+    @foreach (var room in (IReadOnlyList<string>)ViewData["Rooms"]!) { <option value="@room">@room</option> }</select></div>

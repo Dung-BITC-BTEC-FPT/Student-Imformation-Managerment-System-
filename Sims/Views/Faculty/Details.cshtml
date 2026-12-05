@@ -1,0 +1,46 @@
+@model FacultyDetails
+@{
+    var profile = Model.Profile;
+    ViewData["Title"] = profile.Name;
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Faculty</a><h1>@profile.Name</h1><p class="intro">@profile.Id</p></div>
+    <div class="form-actions">
+        <a class="button secondary" asp-action="Edit" asp-route-id="@profile.Id">Edit Faculty Profile</a>
+        @if (Model.Account is null && profile.IsActive)
+        { <a class="button primary" asp-controller="UserAccounts" asp-action="Create" asp-route-facultyId="@profile.Id">Create Linked Account</a> }
+    </div>
+</header>
+<section class="panel profile" aria-label="Faculty profile">
+    <h2>Personal Information</h2>
+    <dl>
+        <div><dt>Faculty email</dt><dd>@profile.Email</dd></div>
+        <div><dt>Gender</dt><dd>@Sims.Academics.ProfileGenders.Label(profile.Gender)</dd></div>
+        <div><dt>Profile status</dt><dd><span class="state @(profile.IsActive ? "active" : null)">@(profile.IsActive ? "Active" : "Inactive")</span></dd></div>
+        <div><dt>Linked account</dt><dd>
+            @if (Model.Account is { } account)
+            { <a asp-controller="UserAccounts" asp-action="Index" asp-route-role="@Roles.Faculty" asp-route-q="@account.Email">@account.Email</a><small class="cell-detail">@(account.IsActive ? "Account active" : "Account inactive")</small> }
+            else { <span>No linked account</span> }
+        </dd></div>
+    </dl>
+</section>
+<section class="panel table-panel section-panel" aria-label="Teaching history">
+    <div class="section-heading"><h2>Teaching History</h2><a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-facultyId="@profile.Id">View Timetable</a></div>
+    @if (Model.Teaching.Count == 0) { <p class="empty">No teaching assignments yet.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Teaching history table">
+            <table><thead><tr><th scope="col">Semester</th><th scope="col">Class</th><th scope="col">Subject</th></tr></thead><tbody>
+            @foreach (var item in Model.Teaching)
+            {
+                <tr><td>@item.Section.TermCode</td>
+                    <td><a asp-controller="Classes" asp-action="Details" asp-route-id="@item.Section.ClassId" asp-route-term="@item.Section.TermCode">@item.Section.ClassCode</a></td>
+                    <td><a asp-controller="Sections" asp-action="Details" asp-route-id="@item.Section.Id">@item.CourseName</a></td></tr>
+            }
+            </tbody></table>
+        </div>
+    }
+</section>
+<form method="post" asp-action="Delete" asp-route-id="@profile.Id" data-confirm="Permanently delete this faculty profile?" data-confirm-label="Delete profile">
+    <button class="button danger-outline">Delete Faculty Profile</button>
+</form>

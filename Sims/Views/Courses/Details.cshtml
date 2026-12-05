@@ -1,0 +1,18 @@
+@model CourseDetails
+@{
+    ViewData["Title"] = "Course details";
+}
+<header class="page-heading">
+    <div><a class="back" asp-action="Index">Course catalog</a><h1>@Model.Course.Title</h1></div>
+    <div class="form-actions">
+        <a class="button primary" asp-action="Edit" asp-route-id="@Model.Course.Code">Edit course</a>
+        <a class="button danger-outline" asp-action="Delete" asp-route-id="@Model.Course.Code">Delete course</a>
+    </div>
+</header>
+<section class="panel profile" aria-label="Course information">
+    <dl>
+        <div><dt>Course code</dt><dd>@Model.Course.Code</dd></div>
+        <div><dt>Academic program</dt><dd>@Model.ProgramName</dd></div>
+        <div><dt>Status</dt><dd><span class="state @(Model.Course.IsActive ? "active" : "")">@(Model.Course.IsActive ? "Open" : "Closed")</span></dd></div>
+    </dl>
+</section>

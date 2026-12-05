@@ -1,0 +1,130 @@
+.sidebar-section { border-bottom: 1px solid #fff1; }
+.sidebar-section > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .68rem .78rem;
+    gap: .5rem;
+    color: #d6dfeb;
+    font-size: .82rem;
+    font-weight: 750;
+    border-radius: .45rem;
+}
+.sidebar-section > summary::-webkit-details-marker { display: none; }
+.sidebar-section > summary::after {
+    content: "";
+    width: .4rem;
+    height: .4rem;
+    border: solid #ffd18c;
+    border-width: 0 1px 1px 0;
+    transform: rotate(-45deg);
+}
+.sidebar-section[open] > summary::after { transform: rotate(45deg); }
+.sidebar-section > summary:hover { background: #ffffff12; }
+.sidebar-section > .sidebar-group { margin: 0 0 .38rem .34rem; }
+.sidebar-section > .sidebar-group a { min-height: 2.45rem; padding-block: .45rem; font-size: .83rem; }
+
+.campus-dashboard, .work-stack { display: grid; gap: clamp(.85rem, 2vw, 1.3rem); min-width: 0; }
+.welcome-card {
+    isolation: isolate;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.2rem 2.5rem;
+    overflow: hidden;
+    min-height: 12rem;
+    padding: clamp(1.2rem, 3.4vw, 2.25rem);
+    border-radius: var(--radius);
+    background: linear-gradient(110deg, #102033, #192c43);
+    color: #fbfcff;
+    box-shadow: 0 10px 28px #1020331c;
+}
+.welcome-card::after {
+    content: "";
+    z-index: -1;
+    position: absolute;
+    width: min(48vw, 29rem);
+    aspect-ratio: 1;
+    right: -7%;
+    top: -88%;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, #ffbd653b 0 1px, transparent 1px 20px);
+    opacity: .65;
+    pointer-events: none;
+}
+.welcome-copy { min-width: 0; }
+.welcome-card h1 { font-size: clamp(2rem, 4.4vw, 3.55rem); margin-bottom: .55rem; }
+.welcome-copy > p:last-child, .welcome-term > span { color: #d9e3ef; font-size: .86rem; }
+.welcome-role { display: flex; align-items: center; gap: .42rem; color: var(--amber); font-weight: 750; margin-bottom: .65rem; }
+.welcome-role .icon { width: 1.03rem; height: 1.03rem; }
+.welcome-term {
+    display: grid; gap: .48rem; flex: 0 1 20rem; min-width: min(15rem, 100%);
+    background: #0b1526e8; padding: .85rem .95rem; border: 1px solid #ffffff30; border-radius: .8rem;
+}
+.welcome-term label { font-size: .84rem; font-weight: 750; }
+.welcome-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.welcome-controls select { min-width: 0; font-size: .85rem; }
+.welcome-controls .button { box-shadow: none; }
+.campus-metrics { margin: 0; }
+.campus-metrics .metric-card { min-height: 6.75rem; align-content: center; }
+.campus-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.campus-chart .section-heading { border-bottom: 1px solid var(--line); }
+.cell-meta { color: var(--muted); font-size: .79rem; font-weight: 650; white-space: nowrap; }
+.chart-bars { list-style: none; margin: 0; padding: 1rem 1.22rem 1.25rem; display: grid; gap: .67rem; }
+.chart-bars > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .22rem .75rem; font-size: .85rem; }
+.chart-bars strong { font-variant-numeric: tabular-nums; }
+.chart-track { grid-column: 1 / -1; height: .47rem; background: #eef1f7; border-radius: 999px; overflow: hidden; }
+.chart-fill { display: block; width: var(--bar-size); height: 100%; transform-origin: left; border-radius: inherit; background: linear-gradient(90deg, #e99222, #ffbe70); }
+.campus-chart.mint { background: var(--surface); }
+.campus-chart.mint .chart-fill { background: linear-gradient(90deg, #25876f, #65be9e); }
+.assign-context, .attendance-filters { margin-bottom: 0; }
+.attendance-present { background: #d8f3e4; color: #145a3d; }
+.attendance-late { background: #ffedca; color: #704300; }
+.attendance-absent { background: #ffe3e5; color: #912831; }
+.attendance-excused { background: #e7edff; color: #324981; }
+[data-attendance-form] select { min-width: 10rem; width: min(100%, 14rem); }
+
+.table-scroll { max-width: 100%; overscroll-behavior-inline: contain; }
+.table-scroll :is(th, td) { white-space: nowrap; overflow-wrap: normal; }
+.table-scroll td.prewrap { white-space: pre-wrap; min-width: 12rem; overflow-wrap: anywhere; }
+.table-scroll td.form-actions { display: table-cell; }
+.table-scroll td.form-actions > form { display: inline-flex; vertical-align: middle; }
+.table-scroll td.form-actions > * + * { margin-inline-start: .38rem; }
+.table-scroll td .form-actions { flex-wrap: nowrap; }
+.table-scroll td .button { min-height: 2.25rem; padding: .35rem .62rem; font-size: .8rem; }
+.table-scroll td :is(.cell-detail, .cell-meta) { white-space: nowrap; }
+.list-column { display: block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+.list-cell-id { font-variant-numeric: tabular-nums; }
+.faculty-table :is(th, td) { padding-inline: .56rem; }
+.faculty-table th:first-child, .faculty-table td:first-child { padding-inline-start: .9rem; }
+.faculty-table .faculty-programs { max-width: 11rem; }
+.faculty-table .faculty-email { max-width: 13rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes campus-enter { from { opacity: .35; translate: 0 7px; } to { opacity: 1; translate: 0; } }
+    @keyframes campus-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes campus-glow { from { transform: translate(-.5rem, .4rem); } to { transform: translate(.7rem, -.25rem); } }
+    .welcome-card, .campus-chart, main > .panel.table-panel, main > form.record-form { animation: campus-enter .32s ease-out both; }
+    .campus-chart:nth-child(2) { animation-delay: .075s; }
+    .chart-fill { animation: campus-bar .52s .09s cubic-bezier(.2,.65,.25,1) both; }
+    .welcome-card::after { animation: campus-glow 8s ease-in-out infinite alternate; }
+    .campus-metrics .metric-card { transition: box-shadow 150ms ease, translate 150ms ease; }
+    @media (hover: hover) and (pointer: fine) {
+        .campus-metrics .metric-card:hover { translate: 0 -2px; box-shadow: 0 7px 18px #14274323; }
+    }
+}
+@media (max-width: 53rem) {
+    .sidebar-section { width: 100%; }
+    .sidebar-section > .sidebar-group { gap: .28rem; }
+}
+@media (max-width: 42rem) {
+    .campus-chart-grid { grid-template-columns: minmax(0, 1fr); }
+    .welcome-term { flex-grow: 1; min-width: 0; }
+    .campus-metrics .metric-card { padding: .8rem; min-height: 5.6rem; }
+    .campus-metrics .metric-icon { display: none; }
+    .table-scroll :is(th, td) { padding-inline: .8rem; }
+}

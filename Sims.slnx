@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Sims.Tests/Sims.Tests.csproj" />
+  <Project Path="Sims/Sims.csproj" />
+</Solution>

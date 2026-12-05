@@ -1,0 +1,15 @@
+@model Pager
+@if (Model.Previous is not null || Model.Next is not null)
+{
+    <nav class="pager" aria-label="Pagination">
+        @if (Model.Previous is not null)
+        {
+            <a class="icon-button" href="@Model.Previous" aria-label="Previous page"><partial name="_Icon" model="@("chevron-left")" /></a>
+        }
+        <span aria-current="page">Page @Model.Page</span>
+        @if (Model.Next is not null)
+        {
+            <a class="icon-button" href="@Model.Next" aria-label="Next page"><partial name="_Icon" model="@("chevron-right")" /></a>
+        }
+    </nav>
+}

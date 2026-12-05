@@ -1,0 +1,25 @@
+@model BatchReview
+<section class="panel profile" aria-label="Import summary">
+    <dl><div><dt>Rows checked</dt><dd>@Model.Total</dd></div>
+        <div><dt>@(Model.Confirmed ? "Imported" : "Ready to import")</dt><dd>@Model.Accepted</dd></div>
+        <div><dt>Rows with errors</dt><dd>@Model.Issues.Count</dd></div>
+        @if (!Model.Confirmed) { <div><dt>Invalid rows (excluding duplicates)</dt><dd>@Model.Issues.Count(issue => !issue.Duplicate)</dd></div> }
+        <div><dt>Duplicate rows</dt><dd>@Model.Issues.Count(issue => issue.Duplicate)</dd></div>
+    </dl>
+</section>
+@if (Model.Issues.Count > 0)
+{
+    <section class="panel table-panel" aria-label="Import errors">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Row errors">
+            <table><thead><tr><th scope="col">CSV row</th><th scope="col">Reason</th></tr></thead>
+                <tbody>
+                    @foreach (var issue in Model.Issues.Take(50))
+                    {
+                        <tr><td>@issue.Line</td><td>@issue.Reason</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Issues.Count > 50) { <p class="empty">Download the report for all row errors.</p> }
+    </section>
+}

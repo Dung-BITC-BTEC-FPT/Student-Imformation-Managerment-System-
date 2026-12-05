@@ -1,0 +1,105 @@
+@inject TimeProvider Clock
+@model TimetablePage
+@{
+    var month = Model.Month!;
+    var term = Model.Selection.Selected!;
+    var admin = User.IsInRole(Roles.Administrator);
+    var canMark = (admin || User.IsInRole(Roles.Faculty))
+        && month.Selected <= DateOnly.FromDateTime(BusinessTime.Local(Clock.GetUtcNow()));
+    var facultyNames = (IReadOnlyDictionary<string, string>?)ViewData["FacultyNames"];
+    var classNames = (IReadOnlyDictionary<Guid, string>?)ViewData["ClassNames"];
+    var origin = ViewData["Origin"] as string;
+    var facultyId = ViewData["FacultyId"] as string;
+    var dateValue = month.Selected.ToString("yyyy-MM-dd");
+    string DateLink(DateOnly date) => Url.Action("Index", new { term = term.Code, view = "month",
+        date = date.ToString("yyyy-MM-dd"), classId = ViewData["ClassId"], sectionId = ViewData["SectionId"], facultyId, origin })!;
+    var names = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+    var selectedMeetings = month.Selected <= term.LastTeachingDate ? month.Meetings.GetValueOrDefault(month.Selected.DayOfWeek, []) : [];
+}
+<div class="calendar-layout">
+    <div class="calendar-month">
+        <nav class="month-header" aria-label="Calendar month">
+            @if (month.Previous is { } previousDate)
+            {
+                <a class="icon-button" href="@DateLink(previousDate)" aria-label="Previous month"><partial name="_Icon" model="@("chevron-left")" /></a>
+            }
+            else
+            {
+                <span></span>
+            }
+            <h2>@month.First.ToString("MMMM yyyy")</h2>
+            @if (month.Next is { } nextDate)
+            {
+                <a class="icon-button" href="@DateLink(nextDate)" aria-label="Next month"><partial name="_Icon" model="@("chevron-right")" /></a>
+            }
+            else
+            {
+                <span></span>
+            }
+        </nav>
+        <div class="calendar-grid">
+            @foreach (var name in names)
+            {
+                <div class="calendar-weekday">@name</div>
+            }
+            @for (var i = 0; i < month.LeadingDays; i++)
+            {
+                <span class="calendar-cell placeholder" aria-hidden="true"></span>
+            }
+            @for (var day = 0; day < month.Days; day++)
+            {
+                var date = month.First.AddDays(day);
+                if (date < term.StartDate || date > term.EndDate)
+                {
+                    <span class="calendar-cell outside">@date.Day</span>
+                    continue;
+                }
+                var isBreak = date > term.LastTeachingDate;
+                var count = isBreak ? 0 : month.Meetings.GetValueOrDefault(date.DayOfWeek, []).Count;
+                var label = isBreak ? $"{date:dddd, MMMM d}, semester break" : $"{date:dddd, MMMM d}, {count} {(count == 1 ? "meeting" : "meetings")}";
+                <a class="calendar-cell @(isBreak ? "semester-break" : count > 0 ? "has-meetings" : null)" href="@DateLink(date)"
+                   aria-current="@(month.Selected == date ? "date" : null)" aria-label="@label">@date.Day</a>
+            }
+            @for (var i = (month.LeadingDays + month.Days) % 7; i > 0 && i < 7; i++)
+            {
+                <span class="calendar-cell placeholder" aria-hidden="true"></span>
+            }
+        </div>
+    </div>
+    <section class="calendar-agenda" aria-label="Selected day's meetings">
+        <h2>@month.Selected.ToString("dddd, d MMMM")</h2>
+        @if (month.Selected > term.LastTeachingDate)
+        {
+            <p class="intro">Semester break</p>
+        }
+        else if (selectedMeetings.Count == 0)
+        {
+            <p class="intro">No meetings scheduled for this day.</p>
+        }
+        else
+        {
+            <ul class="calendar-events">
+                @foreach (var item in selectedMeetings)
+                {
+                    <li>
+                        <strong>@item.Section.CourseName</strong>
+                        <span>@item.Meeting.Start.ToString("HH:mm")–@item.Meeting.End.ToString("HH:mm") · @item.Meeting.Room</span>
+                        <span>@(classNames?.GetValueOrDefault(item.Section.Section.ClassId) ?? item.Section.Section.ClassCode) · @item.Section.Section.Code</span>
+                        @if (canMark)
+                        {
+                            <a asp-controller="Attendance" asp-action="Sheet" asp-route-id="@item.Meeting.Id" asp-route-date="@dateValue">Mark Attendance</a>
+                        }
+                        @if (admin)
+                        {
+                            <span>@(facultyNames?.GetValueOrDefault(item.Section.Section.FacultyId) ?? "Unavailable")</span>
+                            <div class="form-actions">
+                                <a class="button secondary" asp-action="Meeting" asp-route-id="@item.Meeting.SectionId" asp-route-meetingId="@item.Meeting.Id" asp-route-view="month" asp-route-date="@dateValue" asp-route-facultyId="@facultyId" asp-route-origin="@origin">Edit</a>
+                                <form asp-action="RemoveMeeting" asp-route-id="@item.Meeting.SectionId" asp-route-view="month" asp-route-date="@dateValue" asp-route-facultyId="@facultyId" asp-route-origin="@origin" method="post" data-confirm="Remove this weekly lesson?"><input type="hidden" name="meetingId" value="@item.Meeting.Id" /><button class="button danger-outline">Remove</button></form>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>

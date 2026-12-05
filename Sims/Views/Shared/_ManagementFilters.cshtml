@@ -1,0 +1,21 @@
+@model ManagementFilters
+<div class="filter-controls">
+    <div class="field">
+        <label for="program-filter">Academic program</label>
+        <select name="program" id="program-filter">
+            <option value="">All programs</option>
+            @foreach (var program in Model.Programs)
+            {
+                <option value="@program.Key" selected="@(program.Key.Equals(Model.Program, StringComparison.OrdinalIgnoreCase))">@program.Value</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label for="status-filter">Status</label>
+        <select name="isActive" id="status-filter">
+            <option value="">All statuses</option>
+            <option value="true" selected="@(Model.IsActive == true)">@Model.ActiveLabel</option>
+            <option value="false" selected="@(Model.IsActive == false)">@Model.InactiveLabel</option>
+        </select>
+    </div>
+</div>

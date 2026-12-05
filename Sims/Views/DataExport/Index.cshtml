@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = "Export data"; }
+<header class="page-heading"><h1>Export data</h1></header>
+<partial name="_DataTransferNavigation" />
+<section class="panel profile" aria-labelledby="export-title">
+    <h2 id="export-title">CSV Downloads</h2>
+    <div class="form-actions section-field"><a asp-action="ExportStudents" class="button secondary">Export students</a>
+        <a asp-controller="Faculty" asp-action="Export" class="button secondary">Export faculty</a>
+        <a asp-action="ExportPrograms" class="button secondary">Export academic programs</a>
+        <a asp-action="ExportCourses" class="button secondary">Export subjects</a>
+        <a asp-action="ExportClasses" class="button secondary">Export classes</a>
+        <a asp-controller="Assignments" asp-action="Grades" asp-route-export="true" class="button secondary">Export assignment grades</a>
+    </div>
+</section>
+

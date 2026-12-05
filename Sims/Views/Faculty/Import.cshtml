@@ -1,0 +1,28 @@
+@model FacultyImportPage
+@{ ViewData["Title"] = "Import Faculty"; }
+<header class="page-heading"><div><a class="back" asp-action="Index">Faculty</a><h1>Import Faculty</h1></div>
+    <a class="button secondary" asp-action="Template">Download Template</a></header>
+@if (Model.Review is not { } review)
+{
+    <form method="post" asp-action="Preview" enctype="multipart/form-data" class="panel fields record-form">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="field"><label for="faculty-file">Faculty CSV</label><input name="file" id="faculty-file" type="file" accept=".csv,text/csv" required /></div>
+        <div><button class="button primary">Preview Import</button></div>
+    </form>
+}
+else
+{
+    <section class="panel profile">
+        <h2>@(review.Confirmed ? "Import Complete" : "Review Faculty Import")</h2>
+        <partial name="_ImportSummary" model="review" />
+        @if (review.Issues.Count > 0)
+        {
+            <ul>@foreach (var issue in review.Issues.Take(25)) { <li>Row @issue.Line · @issue.Reason</li> }</ul>
+        }
+        @if (!review.Confirmed && review.Accepted > 0)
+        {
+            <form method="post" asp-action="Confirm" class="form-actions section-field"><input type="hidden" name="batchId" value="@review.BatchId" />
+                <button class="button primary">Confirm Import</button><a class="button secondary" asp-action="Import">Cancel</a></form>
+        }
+    </section>
+}

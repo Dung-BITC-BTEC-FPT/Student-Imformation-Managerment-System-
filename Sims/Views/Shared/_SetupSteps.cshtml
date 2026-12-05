@@ -1,0 +1,26 @@
+@model SetupIndicator
+@{
+    var steps = new[] { "Class Information", "Add Students", "Subjects & Teachers", "Arrange Timetable" };
+    var links = new string?[]
+    {
+        Model.ClassId is null ? null : Url.Action("Edit", "Classes", new { id = Model.ClassId, setup = true }),
+        Url.Action("SetupStudents", "Classes", new { id = Model.ClassId }),
+        Url.Action("Create", "Sections", new { classId = Model.ClassId, term = Model.Term, setup = true }),
+        Url.Action("ArrangeTimetable", "Classes", new { id = Model.ClassId })
+    };
+}
+<nav aria-label="Class setup steps" class="panel setup-navigation">
+    <ol>
+        @for (var index = 0; index < steps.Length; index++)
+        {
+            var step = index + 1;
+            <li aria-current="@(step == Model.Step ? "step" : null)">
+                @if (step < Model.Step && Model.ClassId is not null && links[index] is { } link)
+                {
+                    <a href="@link">@steps[index]</a>
+                }
+                else { <span>@steps[index]</span> }
+            </li>
+        }
+    </ol>
+</nav>

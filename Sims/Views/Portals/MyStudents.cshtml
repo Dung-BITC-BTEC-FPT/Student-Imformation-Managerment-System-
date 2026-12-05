@@ -1,0 +1,86 @@
+@model FacultyStudentsPage
+@{
+    ViewData["Title"] = "My Students";
+    var termCode = Model.Selection.Selected?.Code;
+    string? PageUrl(int page) => Url.Action("Index", new { term = termCode, classId = Model.ClassId, sectionId = Model.SectionId, q = Model.Query, page });
+    var pager = new Pager(Model.Students.Number, Model.Students.HasPrevious ? PageUrl(Model.Students.Number - 1) : null,
+        Model.Students.HasNext ? PageUrl(Model.Students.Number + 1) : null);
+}
+<header class="page-heading"><h1>My Students</h1></header>
+<section class="panel table-panel" aria-label="Assigned students">
+    <details open data-responsive-filters>
+        <summary class="filter-toggle">Filter Students</summary>
+        <form asp-action="Index" method="get" class="search assessment-search" data-term-class-filter>
+            <div class="assessment-filters">
+                <div class="field">
+                    <label for="my-student-term">Academic Term</label>
+                    <select id="my-student-term" name="term">
+                        @foreach (var term in Model.Selection.Terms)
+                        {
+                            <option value="@term.Code" selected="@(term.Code == termCode)">@term.Name (@term.Code)</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="my-student-q">Search</label>
+                    <input id="my-student-q" name="q" value="@Model.Query" type="search" placeholder="ID, name, or email" />
+                </div>
+                <div class="field">
+                    <label for="my-student-class">Class</label>
+                    <select name="classId" id="my-student-class">
+                        <option value="">All assigned classes</option>
+                        @foreach (var item in Model.Classes)
+                        {
+                            <option value="@item.Id" selected="@(item.Id == Model.ClassId)">@item.Code · @item.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="my-student-section">Subject</label>
+                    <select name="sectionId" id="my-student-section">
+                        <option value="">All assigned subjects</option>
+                        @foreach (var item in Model.Sections)
+                        {
+                            <option value="@item.Section.Id" selected="@(item.Section.Id == Model.SectionId)">@item.CourseName · @item.Section.Code</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="button secondary" type="submit">Find Students</button>
+                @if (Model.ClassId is not null || Model.SectionId is not null || !string.IsNullOrWhiteSpace(Model.Query))
+                {
+                    <a class="button secondary" asp-action="Index" asp-route-term="@termCode">Clear Filters</a>
+                }
+            </div>
+        </form>
+    </details>
+    @if (Model.Students.Items.Count == 0)
+    {
+        <p class="empty">No students match these filters.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assigned student table">
+            <table>
+                <thead><tr><th scope="col">Student ID</th><th scope="col">Full Name</th><th scope="col">Email</th>
+                    <th scope="col">Class</th><th scope="col">Academic Program</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Model.Students.Items)
+                    {
+                        var student = row.Student;
+                        <tr>
+                            <td class="list-cell-id">@student.Id</td><td>@student.Name</td><td>@student.Email</td>
+                            <td title="@row.Class?.Name">@(row.Class?.Code ?? "—")</td><td>@row.ProgramName</td>
+                            <td><span class="state @(student.IsActive ? "active" : null)">@(student.IsActive ? "Active" : "Inactive")</span></td>
+                            <td><a class="button secondary" asp-action="Details" asp-route-id="@student.Id" asp-route-term="@termCode"
+                                   asp-route-classId="@Model.ClassId" asp-route-sectionId="@Model.SectionId" asp-route-q="@Model.Query"
+                                   asp-route-page="@Model.Students.Number" aria-label="View Profile for @student.Name (@student.Id)">View Profile</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="pager" />
+</section>

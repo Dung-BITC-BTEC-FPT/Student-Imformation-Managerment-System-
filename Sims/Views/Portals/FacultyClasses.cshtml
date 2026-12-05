@@ -1,0 +1,64 @@
+@model FacultyClassPage
+@{ ViewData["Title"] = Model.Results ? "Student Results" : "My Classes"; }
+<header class="page-heading"><h1>@ViewData["Title"]</h1></header>
+<section class="panel profile" aria-label="Assigned classes">
+    <partial name="_TermSelector" model="Model.Selection" />
+    @if (Model.Classes.Count == 0) { <p class="empty">No assigned classes for this term.</p> }
+    else if (Model.Summary is { } rows)
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="My assigned classes">
+            <table><thead><tr><th scope="col">Class</th><th scope="col">My Subjects</th><th scope="col">Students</th><th scope="col">Upcoming Lessons</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr><td><a asp-action="Index" asp-route-term="@Model.Selection.Selected?.Code" asp-route-classId="@row.Group.Id">@row.Group.Code · @row.Group.Name</a></td>
+                        <td>@string.Join(", ", row.Subjects)</td><td>@row.Students</td><td>@row.UpcomingLessons</td>
+                        <td><a class="button secondary" asp-controller="MyStudents" asp-action="Index" asp-route-classId="@row.Group.Id"
+                               asp-route-term="@Model.Selection.Selected?.Code" aria-label="View Students in @row.Group.Code">View Students</a></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assigned classes for results">
+            <table><thead><tr><th scope="col">Class ID</th><th scope="col">Class Name</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Classes)
+                    {
+                        <tr><td>@item.Code</td><td>@item.Name</td>
+                            <td><a class="button secondary" asp-action="Index" asp-route-term="@Model.Selection.Selected?.Code"
+                                   asp-route-classId="@item.Id" aria-label="View Subjects in @item.Code">View Subjects</a></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+@if (Model.Selected is { } group)
+{
+    var semester = Model.Selection.Selected?.Code;
+    <section class="panel profile" aria-label="Assigned class details"><h2>@group.Name</h2><p>@group.ProgramCode · @Model.Selection.Selected?.Name</p>
+        <div class="form-actions section-field"><a class="button secondary" asp-controller="MyStudents" asp-action="Index" asp-route-classId="@group.Id" asp-route-term="@semester">View Students</a>
+            @if (!Model.Results) { <a class="button secondary" asp-controller="FacultyResults" asp-action="Index" asp-route-term="@semester" asp-route-classId="@group.Id">Course Results</a> }
+            <a class="button secondary" asp-controller="Timetable" asp-action="Index" asp-route-term="@semester" asp-route-classId="@group.Id">View My Schedule</a>
+            <a class="button secondary" asp-controller="Assignments" asp-action="Index" asp-route-term="@semester" asp-route-group="@group.Id">Assignments</a>
+            <a class="button secondary" asp-controller="Assignments" asp-action="Submissions" asp-route-term="@semester" asp-route-group="@group.Id">Submissions</a>
+            <a class="button secondary" asp-controller="Assignments" asp-action="Grades" asp-route-term="@semester" asp-route-group="@group.Id">Grades</a></div>
+        <div class="table-scroll section-field" tabindex="0" role="region" aria-label="Assigned subjects">
+            <table><thead><tr><th scope="col">Section</th><th scope="col">Subject</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Sections)
+                    {
+                        <tr><td>@item.Code</td><td>@(Model.CourseNames?.GetValueOrDefault(item.CourseCode) ?? item.CourseCode)</td>
+                            <td><div class="form-actions">
+                                <a class="button secondary" asp-controller="FacultyResults" asp-action="Details" asp-route-id="@item.Id" aria-label="Record results for @item.Code">Record Results</a>
+                                <a class="button secondary" asp-controller="Assignments" asp-action="Create" asp-route-section="@item.Id" aria-label="Create Assignment for @item.Code">Create Assignment</a>
+                            </div></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

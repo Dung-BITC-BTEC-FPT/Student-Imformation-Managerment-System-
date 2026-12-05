@@ -1,0 +1,36 @@
+@model AcademicResultsDirectory
+@{
+    ViewData["Title"] = "Academic records";
+    var filter = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", new { q = filter.Query, term = filter.Term, classId = filter.ClassId, course = filter.Course, grade = filter.Grade, page });
+    var number = Model.Roster?.Number ?? Model.Rows.Number;
+    var pager = new Pager(number, (Model.Roster?.HasPrevious ?? Model.Rows.HasPrevious) ? PageUrl(number - 1) : null,
+        (Model.Roster?.HasNext ?? Model.Rows.HasNext) ? PageUrl(number + 1) : null);
+}
+<header class="page-heading"><h1>Academic records</h1></header>
+<section class="panel profile" aria-label="Academic results directory">
+    <form asp-action="Index" method="get" class="filter-controls" data-term-class-filter>
+        <div class="field"><label for="result-search">Student</label><input id="result-search" name="q" type="search" value="@filter.Query" /></div>
+        <div class="field"><label for="result-term">Term</label><select id="result-term" name="term"><option value="">All terms</option>@foreach (var item in Model.Terms) { <option value="@item.Code" selected="@(item.Code == filter.Term)">@item.Name</option> }</select></div>
+        <div class="field"><label for="result-class">Class</label><select id="result-class" name="classId"><option value="">All classes</option>@foreach (var item in Model.Classes) { <option value="@item.Id" selected="@(item.Id == filter.ClassId)">@item.Code</option> }</select></div>
+        <div class="field"><label for="result-course">Subject</label><select id="result-course" name="course"><option value="">All subjects</option>@foreach (var item in Model.Courses) { <option value="@item.Code" selected="@(item.Code == filter.Course)">@item.Title</option> }</select></div>
+        <div class="field"><label for="result-grade">Result</label><select id="result-grade" name="grade"><option value="">All results</option>@foreach (var item in Enum.GetValues<Sims.Academics.ResultGrade>()) { <option value="@item" selected="@(item == filter.Grade)">@item</option> }</select></div>
+        <button class="button secondary">Filter results</button>
+    </form>
+    @if (Model.Subject is { } subject && Model.Roster is { Items.Count: > 0 } roster)
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Results for selected subject"><table>
+            <thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Result</th></tr></thead>
+            <tbody>@foreach (var item in roster.Items) {
+                <tr><td>
+                    @if (item.Result is not null) { <a asp-action="Details" asp-route-id="@subject.Section.Id" asp-route-studentId="@item.Student.Id">@item.Student.Id · @item.Student.Name</a> }
+                    else { @item.Student.Name }
+                </td><td>@subject.Section.ClassCode</td><td>@subject.CourseName</td><td>@(item.Result?.Result.ToString() ?? "Not Recorded")</td></tr>
+            }</tbody></table></div>
+    }
+    else if (Model.Rows.Items.Count == 0) { <p class="empty">No results match these filters.</p> }
+    else { <div class="table-scroll" tabindex="0" role="region" aria-label="Academic results"><table><thead><tr><th scope="col">Student</th><th scope="col">Term</th><th scope="col">Course</th><th scope="col">Result</th></tr></thead><tbody>
+        @foreach (var item in Model.Rows.Items) { <tr><td><a asp-action="Details" asp-route-id="@item.Record.SectionId" asp-route-studentId="@item.Record.StudentId">@item.Record.StudentId</a></td><td>@item.Section.Section.TermCode</td><td>@item.Section.CourseName</td><td>@item.Record.Result</td></tr> }
+    </tbody></table></div> }
+    <partial name="_Pager" model="pager" />
+</section>

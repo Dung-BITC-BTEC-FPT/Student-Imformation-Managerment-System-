@@ -1,0 +1,14 @@
+@model AccountSettings
+@{
+    ViewData["Title"] = "Account settings";
+}
+<header class="page-heading"><h1>Account settings</h1></header>
+<section class="panel profile" aria-label="Account details">
+    <dl>
+        @if (!string.IsNullOrEmpty(Model.FullName)) { <div><dt>Full name</dt><dd>@Model.FullName</dd></div> }
+        <div><dt>Email address</dt><dd>@Model.Email</dd></div>
+    </dl>
+    <div class="form-actions section-field">
+        <a class="button primary" asp-action="ChangePassword">Change password</a>
+    </div>
+</section>
