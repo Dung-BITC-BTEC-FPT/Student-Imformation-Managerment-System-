@@ -7,7 +7,6 @@ internal sealed class CsvGradeLedger(CsvAssessmentTables tables)
 {
     private sealed record PendingGrade(Grade Grade, GradeChange History);
 
-    // Call under the academic write lock so the current score and its audit trail share one commit.
     internal void Save(Grade grade, GradeChange history)
     {
         var temporary = tables.GradeJournal + ".tmp";

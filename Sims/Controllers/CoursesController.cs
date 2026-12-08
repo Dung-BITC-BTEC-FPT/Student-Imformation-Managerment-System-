@@ -8,7 +8,7 @@ namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator + "," + Roles.Faculty)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CoursesController(IAcademicRecords records, IClassRecords classes) : Controller
+public sealed class CoursesController(ICourseRecords records, IProgramRecords programs, IClassRecords classes) : Controller
 {
     [HttpGet]
     public IActionResult Index(string? q, int page = 1, string? program = null, bool? isActive = null, Guid? setupClassId = null, bool setup = false)
@@ -18,7 +18,7 @@ public sealed class CoursesController(IAcademicRecords records, IClassRecords cl
         if (setupClassId is { } id && SetSetupContext(id, setup) is { } group)
             program = group.ProgramCode;
         return View(new CourseList(records.FindCourses(q, page, program, isActive: isActive), q,
-            new ManagementFilters(records.Programs().ToDictionary(item => item.Code, item => item.Name,
+            new ManagementFilters(programs.Programs().ToDictionary(item => item.Code, item => item.Name,
                 StringComparer.OrdinalIgnoreCase), program, isActive, "Open", "Closed")));
     }
 
@@ -29,7 +29,7 @@ public sealed class CoursesController(IAcademicRecords records, IClassRecords cl
         var course = records.FindCourse(id);
         if (course is null)
             return NotFound();
-        var program = records.Programs().FirstOrDefault(item => item.Code.Equals(course.ProgramCode, StringComparison.OrdinalIgnoreCase));
+        var program = programs.Programs().FirstOrDefault(item => item.Code.Equals(course.ProgramCode, StringComparison.OrdinalIgnoreCase));
         return View(new CourseDetails(course, program?.Name ?? course.ProgramCode));
     }
 
@@ -127,7 +127,7 @@ public sealed class CoursesController(IAcademicRecords records, IClassRecords cl
         return View("Form", input);
     }
 
-    private Sims.Academics.AcademicProgram[] ProgramsFor(string? current) => records.Programs()
+    private Sims.Academics.AcademicProgram[] ProgramsFor(string? current) => programs.Programs()
         .Where(item => item.IsActive || item.Code.Equals(current, StringComparison.OrdinalIgnoreCase)).ToArray();
 
     private StudentClass? SetSetupContext(Guid id, bool setup)

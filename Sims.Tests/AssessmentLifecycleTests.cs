@@ -31,12 +31,20 @@ public sealed class AssessmentLifecycleTests : IDisposable
         var olderSection = new Section(Guid.NewGuid(), "IT-A-1", first.Code, "IT01", "F1", origin.Id);
         var nextSection = olderSection with { Id = Guid.NewGuid(), TermCode = second.Code };
         records.Sections.AddSections(origin.Id, [olderSection, nextSection]);
+        var newSection = new Section(Guid.NewGuid(), "IT-B-1", second.Code, "IT01", "F2", target.Id);
+        records.Sections.AddSection(newSection);
+        Assert.Equal(new[] { olderSection.Id, nextSection.Id },
+            records.Sections.CoursesForStudent("s1", 1).Items.Select(item => item.Section.Id));
         Assert.True(records.Sections.IsEnrolled(nextSection.Id, "S1"));
         Assert.Throws<AcademicRuleException>(() => records.Sections.AddSection(nextSection with { Id = Guid.NewGuid(), Code = "DUPLICATE" }));
         Assert.Throws<AcademicRuleException>(() => records.Terms.DeleteTerm(second.Code));
         records.Classes.TransferStudent(origin.Id, target.Id, "S1", second.Code);
         Assert.True(records.Sections.IsEnrolled(olderSection.Id, "S1"));
         Assert.False(records.Sections.IsEnrolled(nextSection.Id, "S1"));
+        Assert.Equal(new[] { olderSection.Id, newSection.Id },
+            records.Sections.CoursesForStudent("s1", 1).Items.Select(item => item.Section.Id));
+        Assert.Empty(records.Sections.FacultyStudents("F1", null, null, null, 1, term: second.Code).Items);
+        Assert.Equal("S1", Assert.Single(records.Sections.FacultyStudents("F2", null, null, null, 1, term: second.Code).Items).Id);
         Assert.Equal(target.Id, records.Classes.ClassForStudent("S1", second.Code)?.Id);
         Assert.Equal(second.Code, records.Classes.MembershipHistory("S1").Last().EndTermCodeExclusive);
         records.Classes.CompleteClass(origin.Id);

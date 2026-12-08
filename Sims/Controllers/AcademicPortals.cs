@@ -39,11 +39,11 @@ public sealed class LearningController(ITermRecords terms, ISectionRecords secti
         if (!string.IsNullOrEmpty(term) && selection.Selected is null)
             return NotFound();
         var group = selection.Selected is { } selected ? classes.ClassForStudent(student.Id, selected.Code) : null;
-        var sections = group is null ? [] : sectionRecords.ClassSections(group.Id).Where(item => item.TermCode == selection.Selected!.Code).ToArray();
+        var sections = group is null ? [] : sectionRecords.SectionsForClasses([group.Id]).Where(item => item.TermCode == selection.Selected!.Code).ToArray();
         var names = (await accounts.FacultyOptionsAsync(false)).ToDictionary(item => item.Id, item => item.Name);
         var program = group is null ? null : records.Programs().FirstOrDefault(item => item.Code == group.ProgramCode)?.Name;
         return View("~/Views/Portals/MyClass.cshtml", new StudentClassPage(selection, group, program,
-            group is null ? 0 : classes.ClassSize(group.Id), sections.Select(item => new StudentClassCourse(item,
+            group is null ? 0 : classes.ClassSizes([group.Id]).GetValueOrDefault(group.Id), sections.Select(item => new StudentClassCourse(item,
                 records.FindCourse(item.CourseCode)?.Title ?? item.CourseCode, names.GetValueOrDefault(item.FacultyId))).ToArray()));
     }
 

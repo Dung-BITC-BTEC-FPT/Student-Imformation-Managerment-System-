@@ -1,9 +1,10 @@
 using Sims.Academics;
+using Sims.Application;
 using static Sims.Infrastructure.CsvQueries;
 
 namespace Sims.Infrastructure;
 
-public sealed class CsvAssessmentRepository
+internal sealed class CsvAssessmentRepository : IAssessmentQueries, IAssessmentCommands
 {
     private readonly CsvAcademicStore data;
     private readonly CsvAcademicQueries queries;
@@ -27,11 +28,11 @@ public sealed class CsvAssessmentRepository
 
     private CsvAssessmentTables Tables => data.Assessments;
 
-    internal IReadOnlyList<SectionEntry> TeachingOptions(AssessmentActor actor) =>
+    public IReadOnlyList<SectionEntry> TeachingOptions(AssessmentActor actor) =>
         queries.WithCourseNames(queries.ReadSections().Where(item => CanTeach(actor, item))
             .OrderBy(item => item.TermCode).ThenBy(item => item.ClassCode).ThenBy(item => item.CourseCode).ToArray());
 
-    internal IReadOnlyList<AssessmentRow> List(AssessmentActor actor, string? term, Guid? group, string? course, string? search)
+    public IReadOnlyList<AssessmentRow> List(AssessmentActor actor, string? term, Guid? group, string? course, string? search)
     {
         using var gate = data.Writes.Acquire();
         RecoverGrade();
@@ -41,17 +42,14 @@ public sealed class CsvAssessmentRepository
             : [];
         var grades = actor.StudentId is null ? [] : Tables.Grades.Read().ToDictionary(item => item.SubmissionId);
         var titles = data.Courses.Read().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
-        var memberships = actor.StudentId is { } id ? data.Terms.Read().ToArray().ToDictionary(item => item.Code,
-            item => queries.ClassIdsForStudent(id, item), StringComparer.OrdinalIgnoreCase) : [];
+        var memberships = actor.StudentId is { } id ? queries.ClassIdsForStudentByTerm(id) : null;
+        var filter = new AssessmentFilter(term, group, course, search?.Trim());
         return Tables.Assignments.Read()
             .Where(item => context.TryGetValue(item.SectionId, out var section)
-                && (actor.StudentId is null ? CanReview(actor, section)
+                && (memberships is null ? CanReview(actor, section)
                     : item.Status == AssignmentStatus.Published && (submissions.ContainsKey(item.Id)
                         || memberships.TryGetValue(section.TermCode, out var classes) && classes.Contains(section.ClassId)))
-                && (string.IsNullOrEmpty(term) || Same(section.TermCode, term))
-                && (group is null || section.ClassId == group)
-                && (string.IsNullOrEmpty(course) || Same(section.CourseCode, course))
-                && (string.IsNullOrWhiteSpace(search) || Contains(item.Title, search.Trim()) || Contains(section.CourseCode, search.Trim())))
+                && filter.Matches(item, section))
             .OrderBy(item => item.DueAtUtc).ThenBy(item => item.Title)
             .Select(item =>
             {
@@ -62,7 +60,7 @@ public sealed class CsvAssessmentRepository
             }).ToArray();
     }
 
-    internal AssignmentDetails? Details(Guid id, AssessmentActor actor)
+    public AssignmentDetails? Details(Guid id, AssessmentActor actor)
     {
         using var gate = data.Writes.Acquire();
         RecoverGrade();
@@ -91,7 +89,7 @@ public sealed class CsvAssessmentRepository
             actor.StudentId is not null, actor.IsAdministrator, actor.StudentId is { } enrolled && sections.IsEnrolled(section.Id, enrolled));
     }
 
-    internal Guid Save(AssessmentActor actor, Guid? id, Guid sectionId, string title, string description,
+    public Guid Save(AssessmentActor actor, Guid? id, Guid sectionId, string title, string description,
         DateTimeOffset dueAt, decimal maxScore, IFormFile? brief, DateTimeOffset? expectedUpdate)
     {
         using var gate = data.Writes.Acquire();
@@ -122,7 +120,7 @@ public sealed class CsvAssessmentRepository
         return item.Id;
     }
 
-    internal void Publish(Guid id, AssessmentActor actor)
+    public void Publish(Guid id, AssessmentActor actor)
     {
         using var gate = data.Writes.Acquire();
         var assignment = RequireTeaching(id, actor);
@@ -134,7 +132,7 @@ public sealed class CsvAssessmentRepository
             ? item with { Status = AssignmentStatus.Published, UpdatedAtUtc = now } : item));
     }
 
-    internal void Delete(Guid id, AssessmentActor actor)
+    public void Delete(Guid id, AssessmentActor actor)
     {
         using var gate = data.Writes.Acquire();
         RequireTeaching(id, actor);
@@ -144,7 +142,7 @@ public sealed class CsvAssessmentRepository
         RecoverFiles();
     }
 
-    internal void Submit(Guid id, AssessmentActor actor, IFormFile upload, int expectedVersion)
+    public void Submit(Guid id, AssessmentActor actor, IFormFile upload, int expectedVersion)
     {
         using var gate = data.Writes.Acquire();
         RecoverGrade();
@@ -173,7 +171,7 @@ public sealed class CsvAssessmentRepository
         RecoverFiles();
     }
 
-    internal void SaveGrade(Guid id, Guid submissionId, AssessmentActor actor, int submissionVersion, int gradeVersion,
+    public void SaveGrade(Guid id, Guid submissionId, AssessmentActor actor, int submissionVersion, int gradeVersion,
         decimal score, string feedback, string reason)
     {
         using var gate = data.Writes.Acquire();
@@ -200,14 +198,16 @@ public sealed class CsvAssessmentRepository
         gradeLedger.Save(grade, history);
     }
 
-    internal IReadOnlyList<AssessmentGradeRow> Grades(AssessmentActor actor, string? term, Guid? group, string? course, Guid? assignmentId, string? search)
+    public IReadOnlyList<AssessmentGradeRow> Grades(AssessmentActor actor, string? term, Guid? group, string? course, Guid? assignmentId, string? search)
     {
         using var gate = data.Writes.Acquire();
         RecoverGrade();
         var sectionsById = queries.ReadSections().Where(item => CanReview(actor, item)).ToDictionary(item => item.Id);
-        var assignments = Tables.Assignments.Read().Where(item => sectionsById.ContainsKey(item.SectionId)).ToDictionary(item => item.Id);
+        var filter = new AssessmentFilter(term, group, course, null);
+        var assignments = Tables.Assignments.Read().Where(item => (assignmentId is null || item.Id == assignmentId)
+            && sectionsById.TryGetValue(item.SectionId, out var section) && filter.Matches(item, section)).ToDictionary(item => item.Id);
         var submissions = Tables.Submissions.Read().Where(item => assignments.ContainsKey(item.AssignmentId)).ToDictionary(item => item.Id);
-        var students = queries.SearchStudents(search).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+        var students = FindSubmissionStudents(submissions.Values, search);
         return Tables.Grades.Read().Where(grade => submissions.TryGetValue(grade.SubmissionId, out var sub)
                 && students.ContainsKey(sub.StudentId))
             .Select(grade =>
@@ -215,14 +215,10 @@ public sealed class CsvAssessmentRepository
                 var submission = submissions[grade.SubmissionId];
                 var assignment = assignments[submission.AssignmentId];
                 return new AssessmentGradeRow(assignment, sectionsById[assignment.SectionId], students[submission.StudentId], submission, grade);
-            }).Where(item => (string.IsNullOrEmpty(term) || Same(item.Section.TermCode, term))
-                && (group is null || item.Section.ClassId == group)
-                && (string.IsNullOrEmpty(course) || Same(item.Section.CourseCode, course))
-                && (assignmentId is null || item.Assignment.Id == assignmentId))
-            .OrderByDescending(item => item.Grade.GradedAtUtc).ToArray();
+            }).OrderByDescending(item => item.Grade.GradedAtUtc).ToArray();
     }
 
-    internal IReadOnlyList<GradeChange> History(Guid gradeId, AssessmentActor actor)
+    public IReadOnlyList<GradeChange> History(Guid gradeId, AssessmentActor actor)
     {
         using var gate = data.Writes.Acquire();
         RecoverGrade();
@@ -237,17 +233,18 @@ public sealed class CsvAssessmentRepository
         return Tables.History.Read().Where(item => item.GradeId == gradeId).OrderByDescending(item => item.Version).ToArray();
     }
 
-    internal IReadOnlyList<SubmissionReviewRow> Submissions(AssessmentActor actor, string? term, Guid? group, string? course,
+    public IReadOnlyList<SubmissionReviewRow> Submissions(AssessmentActor actor, string? term, Guid? group, string? course,
         Guid? assignmentId, string? search, bool? graded)
     {
         var scope = List(actor, term, group, course, null).Where(item => assignmentId is null || item.Assignment.Id == assignmentId)
             .ToDictionary(item => item.Assignment.Id);
         using var gate = data.Writes.Acquire();
         RecoverGrade();
-        var students = queries.SearchStudents(search).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
         var grades = Tables.Grades.Read().ToDictionary(item => item.SubmissionId);
-        return Tables.Submissions.Read().Where(item => scope.ContainsKey(item.AssignmentId) && students.ContainsKey(item.StudentId)
-            && (graded is null || grades.ContainsKey(item.Id) == graded))
+        var submissions = Tables.Submissions.Read().Where(item => scope.ContainsKey(item.AssignmentId)
+            && (graded is null || grades.ContainsKey(item.Id) == graded)).ToArray();
+        var students = FindSubmissionStudents(submissions, search);
+        return submissions.Where(item => students.ContainsKey(item.StudentId))
             .OrderByDescending(item => item.SubmittedAtUtc).Select(item =>
             {
                 var row = scope[item.AssignmentId];
@@ -255,10 +252,21 @@ public sealed class CsvAssessmentRepository
             }).ToArray();
     }
 
-    internal AssessmentOverview Dashboard(AssessmentActor actor, string? term)
+    private Dictionary<string, Student> FindSubmissionStudents(IEnumerable<Submission> submissions, string? search)
+    {
+        var ids = submissions.Select(item => item.StudentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (ids.Count == 0)
+            return new(StringComparer.OrdinalIgnoreCase);
+
+        return queries.SearchStudents(search).Where(item => ids.Contains(item.Id))
+            .ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public AssessmentOverview Dashboard(AssessmentActor actor, string? term)
     {
         var published = List(actor, term, null, null, null).Where(item => item.Assignment.Status == AssignmentStatus.Published).ToArray();
-        var upcoming = published.Where(item => item.Assignment.DueAtUtc > clock.GetUtcNow()
+        var now = clock.GetUtcNow();
+        var upcoming = published.Where(item => item.Assignment.DueAtUtc > now
             && (actor.StudentId is null || item.Submission is null)).ToArray();
         if (actor.StudentId is not null)
             return new(upcoming.Length, published.Count(item => item.Submission is not null && item.Grade is null),
@@ -283,7 +291,7 @@ public sealed class CsvAssessmentRepository
         return new(upcoming.Length, submissions.Count - grades.Length, grades.Length, upcoming.Take(3).ToArray(), recent);
     }
 
-    internal (PrivateFile File, Stream Stream)? Download(Guid id, Guid? submissionId, AssessmentActor actor)
+    public (PrivateFile File, Stream Stream)? Download(Guid id, Guid? submissionId, AssessmentActor actor)
     {
         using var gate = data.Writes.Acquire();
         var assignment = Find(id);

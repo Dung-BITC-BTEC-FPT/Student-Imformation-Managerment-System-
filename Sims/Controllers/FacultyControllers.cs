@@ -93,7 +93,7 @@ public sealed class FacultyResultsController(ITermRecords terms, ISectionRecords
         if (classId.HasValue && group is null)
             return Forbid();
         return View("~/Views/Portals/FacultyClasses.cshtml", new FacultyClassPage(selection, assigned, group,
-            group is null ? [] : sectionRecords.ClassSections(group.Id).Where(item => item.FacultyId == faculty && item.TermCode == selection.Selected?.Code).ToArray(), true,
+            group is null ? [] : sectionRecords.SectionsForClasses([group.Id]).Where(item => item.FacultyId == faculty && item.TermCode == selection.Selected?.Code).ToArray(), true,
             CourseNames: records.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase)));
     }
 

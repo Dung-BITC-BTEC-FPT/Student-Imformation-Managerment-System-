@@ -71,9 +71,12 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.NotEmpty(revision);
         var submitted = new Dictionary<string, string>
         {
-            ["date"] = day.ToString("yyyy-MM-dd"), ["revision"] = revision,
-            ["marks[0].StudentId"] = "AT01", ["marks[0].Status"] = "Present",
-            ["marks[1].StudentId"] = "AT02", ["marks[1].Status"] = "Absent"
+            ["date"] = day.ToString("yyyy-MM-dd"),
+            ["revision"] = revision,
+            ["marks[0].StudentId"] = "AT01",
+            ["marks[0].Status"] = "Present",
+            ["marks[1].StudentId"] = "AT02",
+            ["marks[1].Status"] = "Absent"
         };
         var save = $"/Attendance/Save/{lesson.Id}";
         using var forged = await PostForm(faculty, save, new(submitted) { ["marks[1].StudentId"] = "FAKE" }, sheet);
@@ -110,15 +113,19 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.Redirect, signin.StatusCode);
         var values = new Dictionary<string, string>
         {
-            ["Code"] = "UXCLASS", ["Name"] = "Guided class", ["ProgramCode"] = "IT", ["TermCode"] = "UXTERM",
-            ["submit"] = "continue", ["StudentIds"] = "UX01"
+            ["Code"] = "UXCLASS",
+            ["Name"] = "Guided class",
+            ["ProgramCode"] = "IT",
+            ["TermCode"] = "UXTERM",
+            ["submit"] = "continue",
+            ["StudentIds"] = "UX01"
         };
         using var created = await PostForm(admin, "/Classes/Create?term=UXTERM", values);
         var group = Assert.Single(server.Classes.Classes("UXTERM"));
         var page = $"/Classes/Details/{group.Id}";
         var rosterPage = $"/Classes/SetupStudents/{group.Id}";
         Assert.Equal(rosterPage, created.Headers.Location?.OriginalString);
-        Assert.Equal(0, server.Classes.ClassSize(group.Id));
+        Assert.Equal(0, server.Classes.ClassSizes([group.Id]).GetValueOrDefault(group.Id));
         var before = server.CsvHashes();
         Assert.Contains("Assign Students", await admin.GetStringAsync(page));
         Assert.DoesNotContain("Arrange Timetable", await admin.GetStringAsync("/Classes/Create"));
@@ -136,14 +143,19 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Contains("Choose active students", await wrongStudent.Content.ReadAsStringAsync());
         using var students = await PostForm(admin, rosterPost, new() { ["StudentIds"] = "UX01", ["submit"] = "continue" }, rosterPage);
         Assert.Equal(HttpStatusCode.Redirect, students.StatusCode);
-        Assert.Equal(1, server.Classes.ClassSize(group.Id));
+        Assert.Equal(1, server.Classes.ClassSizes([group.Id]).GetValueOrDefault(group.Id));
         Assert.Contains("setup=true", students.Headers.Location?.OriginalString, StringComparison.OrdinalIgnoreCase);
         var sections = students.Headers.Location!.OriginalString;
         var assignments = new Dictionary<string, string>
         {
-            ["rows[0].Selected"] = "true", ["rows[0].CourseCode"] = "UX101", ["rows[0].Code"] = "UX-101",
-            ["rows[0].FacultyId"] = teacher, ["rows[1].CourseCode"] = "UX102", ["rows[1].Code"] = "UX-102",
-            ["rows[1].FacultyId"] = teacher, ["submit"] = "continue"
+            ["rows[0].Selected"] = "true",
+            ["rows[0].CourseCode"] = "UX101",
+            ["rows[0].Code"] = "UX-101",
+            ["rows[0].FacultyId"] = teacher,
+            ["rows[1].CourseCode"] = "UX102",
+            ["rows[1].Code"] = "UX-102",
+            ["rows[1].FacultyId"] = teacher,
+            ["submit"] = "continue"
         };
         using var missingTeacher = await PostForm(admin, sections, new(assignments) { ["rows[0].FacultyId"] = "" });
         Assert.Contains("Choose an active teacher", await missingTeacher.Content.ReadAsStringAsync());
@@ -152,7 +164,7 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         using var assigned = await PostForm(admin, sections, assignments);
         var arrange = $"/Classes/ArrangeTimetable/{group.Id}";
         Assert.Equal(arrange, assigned.Headers.Location?.OriginalString);
-        var subject = Assert.Single(server.Sections.ClassSections(group.Id));
+        var subject = Assert.Single(server.Sections.SectionsForClasses([group.Id]));
         Assert.Equal("UX101", subject.CourseCode);
         server.Terms.AddTerm(new("UXPAST", "Past setup term", new(2020, 1, 1), new(2020, 5, 1)));
         var completedClass = Guid.NewGuid();
@@ -167,7 +179,7 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.DoesNotContain("Out of program", await admin.GetStringAsync("/Students?unassignedTerm=UXTERM"));
         using var duplicate = await PostForm(admin, sections, assignments);
         Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
-        Assert.Single(server.Sections.ClassSections(group.Id));
+        Assert.Single(server.Sections.SectionsForClasses([group.Id]));
 
         var create = $"/Timetable/CreateSchedule?term=UXTERM&classId={group.Id}&sectionId={subject.Id}&origin=setup";
         var form = await admin.GetStringAsync(create);
@@ -175,8 +187,13 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.DoesNotContain("<select id=\"ClassId\"", form);
         var lesson = new Dictionary<string, string>
         {
-            ["TermCode"] = "UXTERM", ["ClassId"] = group.Id.ToString(), ["SectionId"] = subject.Id.ToString(),
-            ["Day"] = "Monday", ["Start"] = "09:00", ["End"] = "10:00", ["Room"] = "Room A"
+            ["TermCode"] = "UXTERM",
+            ["ClassId"] = group.Id.ToString(),
+            ["SectionId"] = subject.Id.ToString(),
+            ["Day"] = "Monday",
+            ["Start"] = "09:00",
+            ["End"] = "10:00",
+            ["Room"] = "Room A"
         };
         using var external = await PostForm(admin, "/Timetable/CreateSchedule?origin=https%3A%2F%2Fexample.test", lesson, create);
         Assert.Equal(HttpStatusCode.BadRequest, external.StatusCode);
@@ -264,27 +281,37 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         using var create = await PostForm(admin, "/Classes/Create", new()
         {
-            ["Code"] = "JOIN-A", ["Name"] = "Shared roster", ["ProgramCode"] = "IT", ["TermCode"] = "JOIN",
-            ["StudentIds[0]"] = "R01", ["StudentIds[1]"] = "R02"
+            ["Code"] = "JOIN-A",
+            ["Name"] = "Shared roster",
+            ["ProgramCode"] = "IT",
+            ["TermCode"] = "JOIN",
+            ["StudentIds[0]"] = "R01",
+            ["StudentIds[1]"] = "R02"
         });
         Assert.Equal(HttpStatusCode.Redirect, create.StatusCode);
         var group = Assert.Single(server.Classes.Classes("JOIN"));
         var route = $"/Sections/Create?term=JOIN&classId={group.Id}";
         var form = new Dictionary<string, string>
         {
-            ["rows[0].Selected"] = "true", ["rows[0].Code"] = "RIT1-A", ["rows[0].CourseCode"] = "RIT1", ["rows[0].FacultyId"] = firstFaculty,
-            ["rows[1].Selected"] = "true", ["rows[1].Code"] = "RIT2-A", ["rows[1].CourseCode"] = "RIT2", ["rows[1].FacultyId"] = secondFaculty
+            ["rows[0].Selected"] = "true",
+            ["rows[0].Code"] = "RIT1-A",
+            ["rows[0].CourseCode"] = "RIT1",
+            ["rows[0].FacultyId"] = firstFaculty,
+            ["rows[1].Selected"] = "true",
+            ["rows[1].Code"] = "RIT2-A",
+            ["rows[1].CourseCode"] = "RIT2",
+            ["rows[1].FacultyId"] = secondFaculty
         };
         using var batch = await PostForm(admin, route, form);
         Assert.Equal(HttpStatusCode.Redirect, batch.StatusCode);
         Assert.Contains("Subject assignments saved.", await admin.GetStringAsync(batch.Headers.Location));
-        var sections = server.Sections.ClassSections(group.Id);
+        var sections = server.Sections.SectionsForClasses([group.Id]);
         Assert.Equal(2, sections.Count);
         Assert.All(sections, section => Assert.Equal(new[] { "R01", "R02" },
             server.Sections.SectionRoster(section.Id, 1).Items.Select(item => item.Id)));
         using var duplicate = await PostForm(admin, route, form, tokenPath: "/Classes/Create");
         Assert.Contains("already has a section", await duplicate.Content.ReadAsStringAsync());
-        Assert.Equal(2, server.Sections.ClassSections(group.Id).Count);
+        Assert.Equal(2, server.Sections.SectionsForClasses([group.Id]).Count);
     }
 
     [SqlServerFact]
@@ -309,7 +336,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
 
         using var term = await PostForm(admin, "/Terms/CreateTerm", new()
         {
-            ["Code"] = "TMPTERM", ["Name"] = "Temporary term", ["StartDate"] = "2027-01-11", ["EndDate"] = "2027-05-01"
+            ["Code"] = "TMPTERM",
+            ["Name"] = "Temporary term",
+            ["StartDate"] = "2027-01-11",
+            ["EndDate"] = "2027-05-01"
         });
         Assert.Equal(HttpStatusCode.Redirect, term.StatusCode);
         var classId = await CreateGroup(admin, "TMPTERM", "TEMP", "TMPCL", "TMP01");
@@ -320,8 +350,13 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         const string meetingPath = "/Timetable/CreateSchedule";
         using var meeting = await PostForm(admin, meetingPath, new()
         {
-            ["TermCode"] = "TMPTERM", ["ClassId"] = classId.ToString(), ["SectionId"] = sectionId.ToString(),
-            ["Day"] = "Monday", ["Start"] = "09:00", ["End"] = "10:00", ["Room"] = "Room A"
+            ["TermCode"] = "TMPTERM",
+            ["ClassId"] = classId.ToString(),
+            ["SectionId"] = sectionId.ToString(),
+            ["Day"] = "Monday",
+            ["Start"] = "09:00",
+            ["End"] = "10:00",
+            ["Room"] = "Room A"
         });
         Assert.Equal(HttpStatusCode.Redirect, meeting.StatusCode);
         await CheckDelete($"/Sections/DeleteSection/{sectionId}", "weekly meetings before deleting");
@@ -393,7 +428,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
 
         using var term = await PostForm(admin, "/Terms/CreateTerm", new()
         {
-            ["Code"] = "DELTERM", ["Name"] = "Deletion term", ["StartDate"] = "2027-01-11", ["EndDate"] = "2027-05-01"
+            ["Code"] = "DELTERM",
+            ["Name"] = "Deletion term",
+            ["StartDate"] = "2027-01-11",
+            ["EndDate"] = "2027-05-01"
         });
         Assert.Equal(HttpStatusCode.Redirect, term.StatusCode);
         var classId = await CreateGroup(admin, "DELTERM", "IT", "DELCL", "DEL01");
@@ -437,8 +475,12 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Contains(">Information Technology</option>", studentForm);
         using var registration = await PostForm(browser, "/Students/Create", new()
         {
-            ["Id"] = "SV01", ["Name"] = "Sinh viên HTTP", ["Email"] = "sv01@example.test",
-            ["BirthDate"] = "2004-05-20", ["ProgramCode"] = "IT", ["AcademicRecord"] = "Chuyển ngành"
+            ["Id"] = "SV01",
+            ["Name"] = "Sinh viên HTTP",
+            ["Email"] = "sv01@example.test",
+            ["BirthDate"] = "2004-05-20",
+            ["ProgramCode"] = "IT",
+            ["AcademicRecord"] = "Chuyển ngành"
         });
         Assert.Equal(HttpStatusCode.Redirect, registration.StatusCode);
         Assert.Equal(new DateOnly(2004, 5, 20), server.Records.FindStudent("SV01")?.BirthDate);
@@ -448,7 +490,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
 
         using var course = await PostForm(browser, "/Courses/Create", new()
         {
-            ["Code"] = "IT01", ["Title"] = "Object Oriented Programming", ["ProgramCode"] = "IT", ["IsActive"] = "true"
+            ["Code"] = "IT01",
+            ["Title"] = "Object Oriented Programming",
+            ["ProgramCode"] = "IT",
+            ["IsActive"] = "true"
         });
         Assert.Equal(HttpStatusCode.Redirect, course.StatusCode);
 
@@ -462,7 +507,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         var facultyId = await server.AccountIdAsync(await server.CreateUserAsync(Roles.Faculty));
         using var wrongProgram = await PostForm(browser, createPath, new()
         {
-            ["rows[0].Selected"] = "true", ["rows[0].Code"] = "BUS-A", ["rows[0].CourseCode"] = "BUS01", ["rows[0].FacultyId"] = facultyId
+            ["rows[0].Selected"] = "true",
+            ["rows[0].Code"] = "BUS-A",
+            ["rows[0].CourseCode"] = "BUS01",
+            ["rows[0].FacultyId"] = facultyId
         });
         Assert.Contains("Choose open courses", await wrongProgram.Content.ReadAsStringAsync());
         await CreateSection(browser, "CATTERM", classId, "IT-A", "IT01", facultyId);
@@ -470,7 +518,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
 
         using var edited = await PostForm(browser, "/Courses/Edit/IT01", new()
         {
-            ["Code"] = "IT01", ["Title"] = "Advanced C Sharp", ["ProgramCode"] = "IT", ["IsActive"] = "false"
+            ["Code"] = "IT01",
+            ["Title"] = "Advanced C Sharp",
+            ["ProgramCode"] = "IT",
+            ["IsActive"] = "false"
         });
         Assert.Equal(HttpStatusCode.Redirect, edited.StatusCode);
         Assert.False(server.Records.FindCourse("IT01")?.IsActive);
@@ -483,13 +534,20 @@ public sealed class WebFlowTests(ITestOutputHelper output)
 
         using var program = await PostForm(browser, "/Programs/Create", new()
         {
-            ["Code"] = "SCI", ["Name"] = "Science", ["IsActive"] = "true"
+            ["Code"] = "SCI",
+            ["Name"] = "Science",
+            ["IsActive"] = "true"
         });
         Assert.Equal(HttpStatusCode.Redirect, program.StatusCode);
         var input = new Dictionary<string, string>
         {
-            ["Id"] = "SV01", ["Name"] = "Updated Student", ["Email"] = "updated@example.test", ["BirthDate"] = "2004-05-20",
-            ["ProgramCode"] = "SCI", ["AcademicRecord"] = "Retained history", ["IsActive"] = "false"
+            ["Id"] = "SV01",
+            ["Name"] = "Updated Student",
+            ["Email"] = "updated@example.test",
+            ["BirthDate"] = "2004-05-20",
+            ["ProgramCode"] = "SCI",
+            ["AcademicRecord"] = "Retained history",
+            ["IsActive"] = "false"
         };
         using var invalid = await PostForm(browser, "/Students/Edit/SV01", input);
         Assert.Contains("Remove this student", await invalid.Content.ReadAsStringAsync());
@@ -502,7 +560,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.DoesNotContain("Updated Student", await browser.GetStringAsync("/Students?program=SCI&isActive=true"));
         using var close = await PostForm(browser, "/Programs/Edit/SCI", new()
         {
-            ["Code"] = "SCI", ["Name"] = "Science", ["IsActive"] = "false"
+            ["Code"] = "SCI",
+            ["Name"] = "Science",
+            ["IsActive"] = "false"
         });
         Assert.Equal(HttpStatusCode.Redirect, close.StatusCode);
         Assert.DoesNotContain(">Science</option>", await browser.GetStringAsync("/Students/Create"));
@@ -557,7 +617,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.Redirect, adminLogin.StatusCode);
         using var term = await PostForm(admin, "/Terms/CreateTerm", new()
         {
-            ["Code"] = "SPRING", ["Name"] = "Spring 2027", ["StartDate"] = "2027-01-11", ["EndDate"] = "2027-05-01"
+            ["Code"] = "SPRING",
+            ["Name"] = "Spring 2027",
+            ["StartDate"] = "2027-01-11",
+            ["EndDate"] = "2027-05-01"
         });
         Assert.Equal(HttpStatusCode.Redirect, term.StatusCode);
         Assert.Contains("Spring 2027", await admin.GetStringAsync(term.Headers.Location));
@@ -575,8 +638,13 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         var meetingRoute = $"/Timetable/Meeting/{id}";
         var meetingFields = new Dictionary<string, string>
         {
-            ["TermCode"] = "SPRING", ["ClassId"] = classId.ToString(), ["SectionId"] = id.ToString(),
-            ["Day"] = "Monday", ["Start"] = "09:00", ["End"] = "10:30", ["Room"] = "Room A"
+            ["TermCode"] = "SPRING",
+            ["ClassId"] = classId.ToString(),
+            ["SectionId"] = id.ToString(),
+            ["Day"] = "Monday",
+            ["Start"] = "09:00",
+            ["End"] = "10:30",
+            ["Room"] = "Room A"
         };
         foreach (var (field, value, message) in new[] {
             ("ClassId", Guid.NewGuid().ToString(), "Choose a class in the selected term."),
@@ -599,8 +667,11 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         var meetingId = Assert.Single(scheduling.MeetingsFor(id)).Id;
         using var edit = await PostForm(admin, meetingRoute, new()
         {
-            ["meetingId"] = meetingId.ToString(), ["Day"] = "Tuesday",
-            ["Start"] = "09:00", ["End"] = "10:30", ["Room"] = "Room B"
+            ["meetingId"] = meetingId.ToString(),
+            ["Day"] = "Tuesday",
+            ["Start"] = "09:00",
+            ["End"] = "10:30",
+            ["Room"] = "Room B"
         }, tokenPath: $"{meetingRoute}?meetingId={meetingId}");
         Assert.Equal(HttpStatusCode.Redirect, edit.StatusCode);
         using var enrolled = await PostForm(admin, $"/Classes/AddStudents/{classId}", new() { ["StudentIds"] = "S01" }, tokenPath: $"/Classes/Details/{classId}?tab=students");
@@ -608,7 +679,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Contains("Assigned Student", await admin.GetStringAsync(details));
         using var termEdit = await PostForm(admin, "/Terms/EditTerm/SPRING", new()
         {
-            ["Code"] = "SPRING", ["Name"] = "Spring term 2027", ["StartDate"] = "2027-01-11", ["EndDate"] = "2027-05-02"
+            ["Code"] = "SPRING",
+            ["Name"] = "Spring term 2027",
+            ["StartDate"] = "2027-01-11",
+            ["EndDate"] = "2027-05-02"
         });
         Assert.Equal(HttpStatusCode.Redirect, termEdit.StatusCode);
         Assert.Contains("Spring term 2027", await admin.GetStringAsync(termEdit.Headers.Location));
@@ -665,7 +739,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         var resultPath = $"/FacultyResults/Result/{id}";
         using var result = await PostForm(faculty, resultPath, new()
         {
-            ["StudentId"] = "S01", ["Grade"] = "Pass", ["Remarks"] = "Demonstrated proficiency."
+            ["StudentId"] = "S01",
+            ["Grade"] = "Pass",
+            ["Remarks"] = "Demonstrated proficiency."
         }, tokenPath: resultPath + "?studentId=S01");
         Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
         Assert.Contains("Demonstrated proficiency.", await student.GetStringAsync("/Learning/Results?studentId=S02"));
@@ -683,7 +759,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         await AssertDenied(otherFaculty, $"/FacultyResults/Details/{id}");
         using var blocked = await PostForm(otherFaculty, resultPath, new()
         {
-            ["StudentId"] = "S01", ["Grade"] = "Fail", ["Remarks"] = "Unauthorized"
+            ["StudentId"] = "S01",
+            ["Grade"] = "Fail",
+            ["Remarks"] = "Unauthorized"
         }, tokenPath: "/");
         Assert.Contains("/Account/Denied", blocked.Headers.Location?.OriginalString);
         using var unenroll = await PostForm(admin, $"/Classes/RemoveStudent/{classId}", new() { ["studentId"] = "S01" }, tokenPath: $"/Classes/Details/{classId}?tab=students");
@@ -752,7 +830,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         var email = server.ReserveEmail();
         using var issue = await PostForm(admin, "/UserAccounts/Create", new()
         {
-            ["Email"] = email, ["FullName"] = "Teaching Assistant", ["Role"] = Roles.Faculty
+            ["Email"] = email,
+            ["FullName"] = "Teaching Assistant",
+            ["Role"] = Roles.Faculty
         });
         var temporary = TemporaryCredential(await issue.Content.ReadAsStringAsync());
         Assert.True(issue.Headers.CacheControl?.NoStore);
@@ -766,7 +846,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         AssertPasswordControls(await faculty.GetStringAsync("/Account/ChangePassword"));
         using var changed = await PostForm(faculty, "/Account/ChangePassword", new()
         {
-            ["CurrentPassword"] = temporary, ["NewPassword"] = "Different@Password02", ["ConfirmPassword"] = "Different@Password02"
+            ["CurrentPassword"] = temporary,
+            ["NewPassword"] = "Different@Password02",
+            ["ConfirmPassword"] = "Different@Password02"
         });
         Assert.Equal(HttpStatusCode.Redirect, changed.StatusCode);
         Assert.Contains("Teaching Assistant", await faculty.GetStringAsync("/Account/Settings"));
@@ -821,6 +903,17 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         using var duplicate = await PostForm(admin, "/DataImport/Confirm", new() { ["batchId"] = batchId }, tokenPath: "/DataImport");
         Assert.Equal(HttpStatusCode.Redirect, duplicate.StatusCode);
         Assert.Contains("'=1+1", await admin.GetStringAsync("/DataExport/ExportStudents"));
+
+        const string facultyCsv = "Id,Name,Email,Gender,IsActive\r\n"
+            + "F99,Imported Faculty,faculty-import@example.test,Not Specified,True\r\n";
+        using var facultyPreview = await PostFile(admin, "/Faculty/Preview", "/Faculty/Import", facultyCsv);
+        var facultyBatchId = BatchId(await facultyPreview.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("Imported Faculty", await admin.GetStringAsync("/Faculty?q=F99"));
+        using var facultyConfirm = await PostForm(admin, "/Faculty/Confirm", new() { ["batchId"] = facultyBatchId }, tokenPath: "/Faculty/Import");
+        Assert.Contains("Import Complete", await facultyConfirm.Content.ReadAsStringAsync());
+        Assert.Contains("Imported Faculty", await admin.GetStringAsync("/Faculty?q=F99"));
+        using var facultyReplay = await PostForm(admin, "/Faculty/Confirm", new() { ["batchId"] = facultyBatchId }, tokenPath: "/Faculty/Import");
+        Assert.Equal(HttpStatusCode.Redirect, facultyReplay.StatusCode);
 
         var accounts = $"FullName,Email,Role,StudentId\r\nExample,{email},Student,SV01\r\nDuplicate,{email},Faculty,\r\n";
         using var accountPreview = await PostFile(admin, "/UserAccounts/PreviewBulk", "/UserAccounts/Bulk", accounts);
@@ -983,7 +1076,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Task<HttpResponseMessage> Login(HttpClient client, string name, string? password = null, string returnUrl = "") =>
             PostForm(client, "/Account/Login", new()
             {
-                ["Email"] = name, ["Password"] = password ?? server.Password, ["ReturnUrl"] = returnUrl
+                ["Email"] = name,
+                ["Password"] = password ?? server.Password,
+                ["ReturnUrl"] = returnUrl
             });
     }
 
@@ -1030,7 +1125,9 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         const string title = "Programming Portfolio";
         using var draft = await PostForm(teacher, "/Assignments/Save", new()
         {
-            ["SectionId"] = section.ToString(), ["Title"] = title, ["Description"] = "Portfolio instructions",
+            ["SectionId"] = section.ToString(),
+            ["Title"] = title,
+            ["Description"] = "Portfolio instructions",
             ["Deadline"] = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddDays(1).ToString("yyyy-MM-ddTHH:mm"),
             ["MaxScore"] = "100"
         }, $"/Assignments/Create?section={section}");
@@ -1061,8 +1158,12 @@ public sealed class WebFlowTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"/Assignments/Download/{assignmentId}?submission={submissionId}")).StatusCode);
         using var grade = await PostForm(teacher, "/Assignments/Grade", new()
         {
-            ["AssignmentId"] = assignmentId.ToString(), ["SubmissionId"] = submissionId,
-            ["SubmissionVersion"] = "1", ["GradeVersion"] = "0", ["Score"] = "91.25", ["Feedback"] = "Detailed rationale"
+            ["AssignmentId"] = assignmentId.ToString(),
+            ["SubmissionId"] = submissionId,
+            ["SubmissionVersion"] = "1",
+            ["GradeVersion"] = "0",
+            ["Score"] = "91.25",
+            ["Feedback"] = "Detailed rationale"
         }, $"/Assignments/Grade/{assignmentId}?submission={submissionId}");
         Assert.Equal(HttpStatusCode.Redirect, grade.StatusCode);
         Assert.Contains("91.25 / 100", await student.GetStringAsync("/Assignments/MyGrades"));
@@ -1099,7 +1200,10 @@ public sealed class WebFlowTests(ITestOutputHelper output)
     {
         using var response = await PostForm(admin, $"/Sections/Create?term={term}&classId={group}", new()
         {
-            ["rows[0].Selected"] = "true", ["rows[0].Code"] = code, ["rows[0].CourseCode"] = course, ["rows[0].FacultyId"] = facultyId
+            ["rows[0].Selected"] = "true",
+            ["rows[0].Code"] = code,
+            ["rows[0].CourseCode"] = course,
+            ["rows[0].FacultyId"] = facultyId
         });
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return Guid.Parse(response.Headers.Location!.OriginalString.Split('/')[^1]);
@@ -1108,7 +1212,8 @@ public sealed class WebFlowTests(ITestOutputHelper output)
     private static Task<HttpResponseMessage> Login(HttpClient client, string email) =>
         PostForm(client, "/Account/Login", new()
         {
-            ["Email"] = email, ["Password"] = TestServer.TestPassword
+            ["Email"] = email,
+            ["Password"] = TestServer.TestPassword
         });
 
     private static async Task<HttpResponseMessage> PostForm(

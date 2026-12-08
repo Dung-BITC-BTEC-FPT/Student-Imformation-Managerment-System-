@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
 using Sims.Identity;
-using Sims.Infrastructure;
+using Sims.Application;
 using Sims.Models;
 
 namespace Sims.Controllers;
@@ -13,7 +13,7 @@ namespace Sims.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class HomeController(IScheduleRecords schedule, ITermRecords terms, IAcademicRecords records, IFacultyRecords faculty,
     UserManager<SimsUser> users, AccountAdministration accounts, TimeProvider clock, IClassRecords classes, ISectionRecords sections,
-    CsvAssessmentRepository assessments, IAttendanceRecords attendance) : Controller
+    IAssessmentQueries assessments, IAttendanceRecords attendance) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? term)
@@ -33,13 +33,14 @@ public sealed class HomeController(IScheduleRecords schedule, ITermRecords terms
         if (User.IsInRole(Roles.Administrator))
         {
             var programs = records.Programs();
-            var students = records.ExportStudents().ToLookup(item => item.ProgramCode, StringComparer.OrdinalIgnoreCase);
+            var students = records.ExportStudents().CountBy(item => item.ProgramCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(item => item.Key, item => item.Value, StringComparer.OrdinalIgnoreCase);
             meetings = selected is null ? [] : schedule.Timetable(selected);
-            metrics.AddRange([new("Students", students.Sum(item => item.Count()), "users-round", "rose"),
+            metrics.AddRange([new("Students", students.Values.Sum(), "users-round", "rose"),
                 new("Faculty", faculty.Profiles().Count + (await accounts.FacultyAccountsAsync()).Count(item => item.FacultyId is null), "user-round", "sky"),
                 new("Programs", programs.Count, "graduation-cap", "mint"),
                 new("Classes", classes.Classes(selected?.Code).Count, "layers", "lavender")]);
-            charts.Add(new("Students by Program", "students", "amber", programs.Select(item => new DashboardBar(item.Name, students[item.Code].Count())).ToArray()));
+            charts.Add(new("Students by Program", "students", "amber", programs.Select(item => new DashboardBar(item.Name, students.GetValueOrDefault(item.Code))).ToArray()));
             charts.Add(TeachingWeek(meetings));
         }
         else if (User.IsInRole(Roles.Faculty))
@@ -61,7 +62,7 @@ public sealed class HomeController(IScheduleRecords schedule, ITermRecords terms
             var id = account?.StudentId;
             greeting = (id is null ? null : records.FindStudent(id)?.Name) ?? account?.FullName ?? "Student";
             var group = selected is null || id is null ? null : classes.ClassForStudent(id, selected.Code);
-            var subjectCount = group is null ? 0 : sections.ClassSections(group.Id).Count(item => item.TermCode == selected!.Code);
+            var subjectCount = group is null ? 0 : sections.SectionsForClasses([group.Id]).Count(item => item.TermCode == selected!.Code);
             meetings = selected is null || id is null ? [] : schedule.Timetable(selected, studentId: id);
             var history = id is null ? [] : attendance.History(id, selected?.Code);
             var work = id is null ? null : assessments.Dashboard(new(accountId, id, false), selected?.Code);

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Caching.Memory;
 using Sims.Academics;
 
-namespace Sims.Infrastructure;
+namespace Sims.Application;
 
 public sealed class ImportPreviews : IDisposable
 {

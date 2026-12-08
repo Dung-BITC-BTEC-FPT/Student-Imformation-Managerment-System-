@@ -5,15 +5,17 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
 using Sims.Identity;
-using Sims.Infrastructure;
+using Sims.Application;
 using Sims.Models;
 
 namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Student + "," + Roles.Faculty + "," + Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AssignmentsController(CsvAssessmentRepository assessments, UserManager<SimsUser> users, TimeProvider clock) : Controller
+public sealed class AssignmentsController(IAssessmentQueries assessments, IAssessmentCommands commands, UserManager<SimsUser> users, TimeProvider clock) : Controller
 {
+    private const long MaxUploadRequestBytes = 51 * 1024 * 1024;
+
     [HttpGet]
     public Task<IActionResult> Index(string? term, Guid? group, string? course, string? q, string? status, int page = 1) =>
         List(term, group, course, q, status, false, page);
@@ -27,10 +29,10 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         var actor = await Actor();
         if (actor is null) return View("~/Views/Profile/Unlinked.cshtml");
         var available = assessments.List(actor, null, null, null, null);
-        var items = string.IsNullOrEmpty(term) && group is null && string.IsNullOrEmpty(course) && string.IsNullOrWhiteSpace(q)
-            ? available : assessments.List(actor, term, group, course, q);
+        var filter = new AssessmentFilter(term, group, course, q?.Trim());
+        var items = available.Where(item => filter.Matches(item.Assignment, item.Section));
         var now = clock.GetUtcNow();
-        var filtered = CsvQueries.Paginate(items.Where(item => gradesOnly ? item.Grade is not null : status switch
+        var filtered = Pagination.Paginate(items.Where(item => gradesOnly ? item.Grade is not null : status switch
         {
             "graded" => item.Grade is not null,
             "submitted" => item.Submission is not null && item.Grade is null,
@@ -72,7 +74,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         });
     }
 
-    [HttpPost, Authorize(Roles = Roles.Faculty), RequestSizeLimit(PrivateAssessmentFiles.MaxRequestBytes)]
+    [HttpPost, Authorize(Roles = Roles.Faculty), RequestSizeLimit(MaxUploadRequestBytes)]
     public async Task<IActionResult> Save(AssignmentForm input)
     {
         var actor = (await Actor())!;
@@ -81,7 +83,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         {
             try
             {
-                var saved = assessments.Save(actor, input.Id, input.SectionId, input.Title, input.Description,
+                var saved = commands.Save(actor, input.Id, input.SectionId, input.Title, input.Description,
                     BusinessTime.Utc(input.Deadline!.Value), input.MaxScore, input.Brief, input.ExpectedUpdate);
                 TempData["Message"] = input.Id is null ? "Draft created." : "Assignment updated.";
                 return RedirectToAction(nameof(Details), new { id = saved });
@@ -97,7 +99,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
     {
         var actor = (await Actor())!;
         if (assessments.Details(id, actor) is null) return NotFound();
-        try { assessments.Publish(id, actor); TempData["Message"] = "Assignment published."; }
+        try { commands.Publish(id, actor); TempData["Message"] = "Assignment published."; }
         catch (AcademicRuleException error) { TempData["Error"] = error.Message; }
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -109,7 +111,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         if (assessments.Details(id, actor) is null) return NotFound();
         try
         {
-            assessments.Delete(id, actor);
+            commands.Delete(id, actor);
             TempData["Message"] = "Assignment deleted.";
             return RedirectToAction(nameof(Index));
         }
@@ -120,7 +122,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         }
     }
 
-    [HttpPost, Authorize(Roles = Roles.Student), RequestSizeLimit(PrivateAssessmentFiles.MaxRequestBytes)]
+    [HttpPost, Authorize(Roles = Roles.Student), RequestSizeLimit(MaxUploadRequestBytes)]
     public async Task<IActionResult> Submit(Guid id, IFormFile? document, int version)
     {
         var actor = await Actor();
@@ -128,7 +130,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         try
         {
             if (document is null) throw new AcademicRuleException("Choose a PDF or DOCX document.");
-            assessments.Submit(id, actor, document, version);
+            commands.Submit(id, actor, document, version);
             TempData["Message"] = version == 0 ? "Assignment submitted." : "Submission replaced.";
         }
         catch (AcademicRuleException error) { TempData["Error"] = error.Message; }
@@ -161,7 +163,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
         {
             try
             {
-                assessments.SaveGrade(input.AssignmentId, input.SubmissionId, actor, input.SubmissionVersion, input.GradeVersion,
+                commands.SaveGrade(input.AssignmentId, input.SubmissionId, actor, input.SubmissionVersion, input.GradeVersion,
                     input.Score!.Value, input.Feedback ?? "", input.Reason ?? "");
                 TempData["Message"] = "Grade saved.";
                 return RedirectToAction(nameof(Details), new { id = input.AssignmentId });
@@ -191,7 +193,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
                 HttpContext.RequestAborted);
             return new EmptyResult();
         }
-        var result = CsvQueries.Paginate(rows, page);
+        var result = Pagination.Paginate(rows, page);
         return View(new AssessmentGrades(result.Items, assessments.List(actor, null, null, null, null), term, group, course, assignmentId, q,
             result.Number, result.HasNext));
     }
@@ -200,7 +202,7 @@ public sealed class AssignmentsController(CsvAssessmentRepository assessments, U
     public async Task<IActionResult> Submissions(string? term, Guid? group, string? course, Guid? assignmentId, string? q, bool? graded, int page = 1)
     {
         var actor = (await Actor())!;
-        var result = CsvQueries.Paginate(assessments.Submissions(actor, term, group, course, assignmentId, q, graded), page);
+        var result = Pagination.Paginate(assessments.Submissions(actor, term, group, course, assignmentId, q, graded), page);
         return View(new SubmissionReview(result, assessments.List(actor, null, null, null, null), term, group, course, assignmentId, q, graded));
     }
 

@@ -110,4 +110,8 @@ public sealed record CourseDetails(Course Course, string ProgramName);
 public sealed record StudentDetails(Student Student, string ProgramName, Page<SectionEntry> Assignments,
     bool CanAssign, IReadOnlyList<ClassMembership> Classes, StudentClass? CurrentClass, string? LinkedEmail = null);
 public sealed record Pager(int Page, string? Previous, string? Next);
-public sealed record BatchReview(Guid BatchId, int Total, int Accepted, IReadOnlyList<ImportIssue> Issues, bool Confirmed);
+public sealed record BatchReview(Guid BatchId, int Total, int Accepted, IReadOnlyList<ImportIssue> Issues, bool Confirmed)
+{
+    internal static BatchReview From<T>(ImportBatch<T> batch, bool confirmed) =>
+        new(batch.Id, batch.Total, batch.Rows.Count, batch.Issues, confirmed);
+}

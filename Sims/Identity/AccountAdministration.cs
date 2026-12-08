@@ -11,7 +11,7 @@ public sealed class AccountAdministration(
     IdentityDatabase database,
     RoleManager<IdentityRole> roles,
     UserManager<SimsUser> users,
-    IAcademicRecords records,
+    IStudentRecords records,
     ISectionRecords sections,
     IFacultyRecords faculty)
 {

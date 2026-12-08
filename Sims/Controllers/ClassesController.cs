@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
 using Sims.Application;
 using Sims.Identity;
-using Sims.Infrastructure;
 using Sims.Models;
 
 namespace Sims.Controllers;
@@ -11,7 +10,7 @@ namespace Sims.Controllers;
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ClassesController(IClassRecords classes, IAcademicRecords records, ITermRecords terms, ClassWorkspaceQuery workspace,
-    CsvAssessmentRepository assessments) : Controller
+    IAssessmentQueries assessments) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? term, string? program, string? q, string? studentId, string? progress, ClassStatus? status)

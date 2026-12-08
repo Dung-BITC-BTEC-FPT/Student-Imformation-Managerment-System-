@@ -8,7 +8,10 @@ using Sims.Models;
 namespace Sims.Controllers;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AccountController(SignInManager<SimsUser> signIn, UserManager<SimsUser> users, IFacultyRecords faculty, IAcademicRecords records) : Controller
+public sealed class AccountController(SignInManager<SimsUser> signIn,
+    UserManager<SimsUser> users,
+    IFacultyRecords faculty,
+    IStudentDirectory records) : Controller
 {
     [HttpGet]
     public IActionResult Login(string? returnUrl)

@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.VisualBasic.FileIO;
 using Sims.Academics;
 
-namespace Sims.Infrastructure;
+namespace Sims.Controllers;
 
 internal static class CsvExchange
 {

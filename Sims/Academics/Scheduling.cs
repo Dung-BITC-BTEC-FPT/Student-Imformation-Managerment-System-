@@ -30,8 +30,7 @@ public interface IClassRecords
     StudentClass? ClassForStudent(string studentId, string term);
     IReadOnlyDictionary<string, StudentClass> ClassesForStudents(IEnumerable<string> studentIds, string term);
     IReadOnlyList<ClassMembership> MembershipHistory(string studentId);
-    int ClassSize(Guid id);
-    IReadOnlyDictionary<Guid, int> ClassSizes(IReadOnlySet<Guid> classIds, string? term = null);
+    IReadOnlyDictionary<Guid, int> ClassSizes(IReadOnlyCollection<Guid> classIds, string? term = null);
     IReadOnlySet<string> StudentsInClasses(IReadOnlySet<Guid> classIds, string? term = null);
     Page<Student> ClassRoster(Guid id, int page, string? query = null, string? term = null);
     Page<Student> EligibleStudents(string program, string term, string? query, int page);
@@ -54,7 +53,6 @@ public interface ITermRecords
 
 public interface ISectionRecords
 {
-    int CountSections();
     Section? FindSection(Guid id);
     bool HasFacultySections(string facultyId);
     Page<SectionEntry> SectionsFor(Term term, int page, string? facultyId = null, string? studentId = null, Guid? classId = null, string? query = null);
@@ -64,11 +62,8 @@ public interface ISectionRecords
     void DeleteSection(Guid id);
     Page<Student> SectionRoster(Guid sectionId, int page);
     bool IsEnrolled(Guid sectionId, string studentId);
-    (int Sections, int Students) TeachingSummary(string facultyId);
-    IReadOnlyList<Section> ClassSections(Guid id);
-    IReadOnlyList<Section> SectionsForClasses(IReadOnlySet<Guid> classIds);
+    IReadOnlyList<Section> SectionsForClasses(IReadOnlyCollection<Guid> classIds);
     IReadOnlyList<StudentClass> FacultyClasses(string facultyId, string? term = null);
-    IReadOnlyList<(string FacultyId, Guid ClassId, string ProgramCode)> FacultyAssignments(IReadOnlySet<string> facultyIds);
     Page<Student> FacultyStudents(string facultyId, Guid? classId, Guid? sectionId, string? query, int page,
         IReadOnlySet<Guid>? termClasses = null, string? term = null);
     bool CanTeachStudent(string facultyId, string studentId);

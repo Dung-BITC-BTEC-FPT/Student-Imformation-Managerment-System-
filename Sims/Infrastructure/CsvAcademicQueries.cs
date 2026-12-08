@@ -47,16 +47,48 @@ internal sealed class CsvAcademicQueries(CsvAcademicStore store)
     internal IEnumerable<ClassEnrollment> MembershipsFor(Term term)
     {
         var byCode = store.Terms.Read().ToDictionary(item => item.Code, StringComparer.OrdinalIgnoreCase);
-        return ReadMemberships().Where(item =>
-            byCode.TryGetValue(item.StartTermCode, out var start) && start.StartDate <= term.StartDate
-            && (item.EndTermCodeExclusive.Length == 0 || byCode.TryGetValue(item.EndTermCodeExclusive, out var end) && term.StartDate < end.StartDate));
+        return ReadMemberships().Where(item => ActiveInTerm(item, term, byCode));
+    }
+
+    internal IReadOnlyDictionary<string, HashSet<Guid>> ClassIdsForStudentByTerm(string studentId)
+    {
+        var terms = store.Terms.Read().ToDictionary(item => item.Code, StringComparer.OrdinalIgnoreCase);
+        var memberships = ReadMemberships().Where(item => Same(item.StudentId, studentId)).ToArray();
+        return terms.Values.ToDictionary(term => term.Code,
+            term => memberships.Where(item => ActiveInTerm(item, term, terms)).Select(item => item.ClassId).ToHashSet(),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal IReadOnlySet<string> RosterIdsForSections(IEnumerable<Section> sections)
+    {
+        var termClasses = sections.ToLookup(item => item.TermCode, item => item.ClassId, StringComparer.OrdinalIgnoreCase);
+        var students = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (termClasses.Count == 0)
+            return students;
+
+        var terms = store.Terms.Read().ToDictionary(item => item.Code, StringComparer.OrdinalIgnoreCase);
+        var memberships = ReadMemberships().ToLookup(item => item.ClassId);
+        foreach (var classes in termClasses)
+        {
+            if (!terms.TryGetValue(classes.Key, out var term))
+                throw new AcademicRuleException("The term was not found.");
+            foreach (var member in classes.Distinct().SelectMany(classId => memberships[classId]))
+            {
+                if (ActiveInTerm(member, term, terms))
+                    students.Add(member.StudentId);
+            }
+        }
+        return students;
     }
 
     internal ClassEnrollment[] ReadMemberships()
     {
+        var raw = store.ClassEnrollments.Read().ToArray();
+        if (raw.All(item => item.StartTermCode.Length != 0))
+            return raw;
+
         var groups = store.Classes.Read().ToDictionary(item => item.Id);
         var dates = store.Terms.Read().ToDictionary(item => item.Code, item => item.StartDate, StringComparer.OrdinalIgnoreCase);
-        var raw = store.ClassEnrollments.Read().ToArray();
         var rows = raw.Select(item => item.StartTermCode.Length == 0 && groups.TryGetValue(item.ClassId, out var group)
             ? item with { StartTermCode = group.StartTermCode } : item).ToArray();
         var byStudent = rows.ToLookup(item => item.StudentId, StringComparer.OrdinalIgnoreCase);
@@ -98,4 +130,9 @@ internal sealed class CsvAcademicQueries(CsvAcademicStore store)
 
     internal HashSet<Guid> ClassIdsForStudent(string studentId, Term? term = null) => (term is null ? ReadMemberships() : MembershipsFor(term))
         .Where(item => Same(item.StudentId, studentId)).Select(item => item.ClassId).ToHashSet();
+
+    private static bool ActiveInTerm(ClassEnrollment membership, Term term, IReadOnlyDictionary<string, Term> terms) =>
+        terms.TryGetValue(membership.StartTermCode, out var start) && start.StartDate <= term.StartDate
+        && (membership.EndTermCodeExclusive.Length == 0
+            || terms.TryGetValue(membership.EndTermCodeExclusive, out var end) && term.StartDate < end.StartDate);
 }

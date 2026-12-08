@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
 using Sims.Identity;
-using Sims.Infrastructure;
 using Sims.Models;
 
 namespace Sims.Controllers;

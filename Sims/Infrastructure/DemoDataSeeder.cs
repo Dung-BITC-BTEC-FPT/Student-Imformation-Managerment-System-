@@ -88,7 +88,7 @@ internal sealed class DemoDataSeeder(IdentityDatabase database, UserManager<Sims
                 if (academics.FindCourse(courseCode) is null)
                     academics.AddCourse(new(courseCode, CourseNames[programIndex][courseIndex], program, true));
                 var teacher = faculty[(programIndex * 2 + courseIndex) % faculty.Length];
-                var section = sections.ClassSections(group.Id).FirstOrDefault(item => item.CourseCode == courseCode && item.TermCode == term.Code)
+                var section = sections.SectionsForClasses([group.Id]).FirstOrDefault(item => item.CourseCode == courseCode && item.TermCode == term.Code)
                     ?? new Section(Guid.NewGuid(), $"{classCode}-{courseIndex + 1}", term.Code, courseCode,
                         teacher.FacultyId ?? teacher.Id, group.Id);
                 if (sections.FindSection(section.Id) is null)
@@ -106,7 +106,7 @@ internal sealed class DemoDataSeeder(IdentityDatabase database, UserManager<Sims
                         if (results.FindResult(section.Id, student) is null)
                             results.SaveResult(section.Id, student, section.FacultyId, index % 5 == 4 ? ResultGrade.Fail : ResultGrade.Pass,
                                 "Synthetic result for the review demo.", teacher.Id);
-                if (courseIndex == 0 && !sections.ClassSections(group.Id).Any(item => item.CourseCode == courseCode && item.TermCode == NextTerm))
+                if (courseIndex == 0 && !sections.SectionsForClasses([group.Id]).Any(item => item.CourseCode == courseCode && item.TermCode == NextTerm))
                     sections.AddSection(new(Guid.NewGuid(), section.Code, NextTerm, courseCode, section.FacultyId, group.Id));
                 if (programIndex == 0 && courseIndex == 0)
                     await SeedAssessments(section, teacher, codes);

@@ -78,9 +78,17 @@ public static class SimsApplication
         if (!Path.IsPathRooted(relative) && relative != ".."
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new InvalidOperationException("AcademicData:Path must be outside the web root.");
-        builder.Services.AddSingleton(_ => new CsvAcademicStore(dataPath, allowLegacyMigration, initialize: !verifyAcademicData));
+        builder.Services.AddSingleton(_ =>
+            new CsvAcademicStore(dataPath,
+                allowLegacyMigration,
+                initialize: !verifyAcademicData));
         builder.Services.AddSingleton<CsvAcademicQueries>();
         builder.Services.AddSingleton<IAcademicRecords, CsvAcademicRepository>();
+        builder.Services.AddSingleton<IStudentDirectory>(services => services.GetRequiredService<IAcademicRecords>());
+        builder.Services.AddSingleton<IStudentRecords>(services => services.GetRequiredService<IAcademicRecords>());
+        builder.Services.AddSingleton<ICourseRecords>(services => services.GetRequiredService<IAcademicRecords>());
+        builder.Services.AddSingleton<IProgramRecords>(services => services.GetRequiredService<IAcademicRecords>());
+        builder.Services.AddSingleton<IStudentImport>(services => services.GetRequiredService<IAcademicRecords>());
         builder.Services.AddSingleton<IFacultyRecords, CsvFacultyRepository>();
         builder.Services.AddSingleton<ITermRecords, CsvTermRepository>();
         builder.Services.AddSingleton<IClassRecords, CsvClassRepository>();
@@ -96,6 +104,8 @@ public static class SimsApplication
             services.GetRequiredService<CsvAcademicQueries>(), services.GetRequiredService<ISectionRecords>(),
             services.GetRequiredService<PrivateAssessmentFiles>(), services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<ILogger<CsvAssessmentRepository>>()));
+        builder.Services.AddSingleton<IAssessmentQueries>(services => services.GetRequiredService<CsvAssessmentRepository>());
+        builder.Services.AddSingleton<IAssessmentCommands>(services => services.GetRequiredService<CsvAssessmentRepository>());
         builder.Services.AddSingleton<AcademicDataVerifier>();
         builder.Services.AddScoped<AccountAdministration>();
         builder.Services.AddScoped<ClassWorkspaceQuery>();
@@ -103,6 +113,7 @@ public static class SimsApplication
         builder.Services.AddScoped<DemoDataSeeder>();
         builder.Services.AddScoped<Campus2026Seeder>();
         builder.Services.AddSingleton<ImportPreviews>();
+        builder.Services.AddSingleton<BatchImportWorkflow>();
 
         var app = builder.Build();
         app.UseExceptionHandler("/Home/Error");

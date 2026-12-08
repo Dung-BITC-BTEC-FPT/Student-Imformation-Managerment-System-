@@ -3,16 +3,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
+using Sims.Application;
 using Sims.Identity;
-using Sims.Infrastructure;
 using Sims.Models;
 
 namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class DataImportController(IAcademicRecords records, UserManager<SimsUser> users,
-    ImportPreviews previews) : Controller
+public sealed class DataImportController(IStudentImport records, UserManager<SimsUser> users,
+    BatchImportWorkflow imports, ImportPreviews previews) : Controller
 {
     internal static readonly string[] StudentHeader = ["Id", "Name", "Email", "Gender", "BirthDate", "ProgramCode", "AcademicRecord", "IsActive"];
     private static readonly string[] LegacyStudentHeader = ["Id", "Name", "Email", "BirthDate", "ProgramCode", "AcademicRecord", "IsActive"];
@@ -31,12 +31,8 @@ public sealed class DataImportController(IAcademicRecords records, UserManager<S
         try
         {
             var parsed = CsvExchange.Parse(file, StudentHeader, 100_000, ParseStudent, LegacyStudentHeader);
-            var batch = new ImportBatch<Student>(parsed.Id, parsed.Total,
-                parsed.Rows.Select(row => new ImportRow<Student>(row.Line, row.Value.ToRecord())).ToArray(), parsed.Issues);
-            var checkedBatch = records.ProcessStudentBatch(batch, commit: false);
-            previews.Set(users.GetUserId(User)!, checkedBatch);
-            return View("Review", new BatchReview(checkedBatch.Id, checkedBatch.Total, checkedBatch.Rows.Count,
-                checkedBatch.Issues, Confirmed: false));
+            var batch = imports.Preview(users.GetUserId(User)!, parsed, input => input.ToRecord(), records.ProcessStudentBatch);
+            return View("Review", BatchReview.From(batch, confirmed: false));
         }
         catch (AcademicRuleException error)
         {
@@ -49,16 +45,15 @@ public sealed class DataImportController(IAcademicRecords records, UserManager<S
     public IActionResult Confirm(Guid batchId)
     {
         var owner = users.GetUserId(User)!;
-        var preview = previews.Get<Student>(owner, batchId, consume: true);
-        if (preview is null)
+        var report = imports.Confirm<Student>(owner, batchId, records.ProcessStudentBatch);
+        if (report is null)
         {
             TempData["Error"] = "This preview expired or was already used. Upload the file again.";
             return RedirectToAction(nameof(Index));
         }
 
-        var report = records.ProcessStudentBatch(preview, commit: true);
         previews.Set(owner, new ImportBatch<ImportIssue>(report.Id, report.Total, [], report.Issues));
-        return View("Review", new BatchReview(report.Id, report.Total, report.Rows.Count, report.Issues, Confirmed: true));
+        return View("Review", BatchReview.From(report, confirmed: true));
     }
 
     [HttpGet]

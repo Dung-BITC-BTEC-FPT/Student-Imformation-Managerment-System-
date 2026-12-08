@@ -10,7 +10,7 @@ namespace Sims.Controllers;
 [Authorize(Roles = Roles.Administrator + "," + Roles.Faculty + "," + Roles.Student)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TimetableController(ITermRecords terms, ISectionRecords sectionRecords, IScheduleRecords scheduling, UserManager<SimsUser> users, TimeProvider clock,
-    IClassRecords classes, IAcademicRecords records, AccountAdministration accounts, IConfiguration configuration)
+    IClassRecords classes, ICourseRecords records, AccountAdministration accounts, IConfiguration configuration)
     : Controller
 {
     [HttpGet]
@@ -23,22 +23,25 @@ public sealed class TimetableController(ITermRecords terms, ISectionRecords sect
         var selection = TermSelection.Load(terms, clock, term);
         if (!string.IsNullOrEmpty(term) && selection.Selected is null)
             return NotFound();
-        if (User.IsInRole(Roles.Administrator) && ContextIsValid(origin) && origin is not null && classId is { } groupId
-            && selection.Selected is { } inTerm && classes.Classes(inTerm.Code).Any(item => item.Id == groupId))
-        {
-            ViewData["Origin"] = origin;
-            ViewData["ContextBack"] = WorkspaceLink(groupId, origin, inTerm.Code);
-        }
 
         IReadOnlyList<TimetableEntry> entries = [];
+        IReadOnlyList<StudentClass>? availableClasses = null;
         if (selection.Selected is { } chosen)
         {
             if (User.IsInRole(Roles.Administrator))
             {
-                var groups = classes.Classes(chosen.Code);
-                ViewData["Classes"] = groups;
-                ViewData["Sections"] = groups.Where(item => classId is null || item.Id == classId)
-                    .SelectMany(item => sectionRecords.ClassSections(item.Id)).Where(item => item.TermCode == chosen.Code).ToArray();
+                availableClasses = classes.Classes(chosen.Code);
+                if (ContextIsValid(origin) && origin is not null && classId is { } groupId
+                    && availableClasses.Any(item => item.Id == groupId))
+                {
+                    ViewData["Origin"] = origin;
+                    ViewData["ContextBack"] = WorkspaceLink(groupId, origin, chosen.Code);
+                }
+                var filterClasses = availableClasses.Where(item => classId is null || item.Id == classId).Select(item => item.Id).ToArray();
+                var sectionsByClass = sectionRecords.SectionsForClasses(filterClasses.ToHashSet())
+                    .Where(item => item.TermCode == chosen.Code).ToLookup(item => item.ClassId);
+                ViewData["Classes"] = availableClasses;
+                ViewData["Sections"] = filterClasses.SelectMany(id => sectionsByClass[id]).ToArray();
                 ViewData["Faculty"] = await accounts.FacultyOptionsAsync(activeOnly: false);
                 ViewData["ClassId"] = classId;
                 ViewData["SectionId"] = sectionId;
@@ -63,7 +66,7 @@ public sealed class TimetableController(ITermRecords terms, ISectionRecords sect
         if (selection.Selected is { } displayed)
         {
             var visibleIds = entries.Select(item => item.Section.Section.ClassId).ToHashSet();
-            ViewData["ClassNames"] = classes.Classes(displayed.Code).Where(item => visibleIds.Contains(item.Id))
+            ViewData["ClassNames"] = (availableClasses ?? classes.Classes(displayed.Code)).Where(item => visibleIds.Contains(item.Id))
                 .ToDictionary(item => item.Id, item => item.Name);
         }
         if (User.IsInRole(Roles.Administrator))
@@ -237,7 +240,7 @@ public sealed class TimetableController(ITermRecords terms, ISectionRecords sect
         var term = input.TermCode is { } code ? terms.FindTerm(code) : null;
         var groups = term is null ? [] : classes.Classes(term.Code);
         var group = groups.FirstOrDefault(item => item.Id == input.ClassId);
-        var sections = group is null ? [] : sectionRecords.ClassSections(group.Id).Where(item => item.TermCode == term!.Code).ToArray();
+        var sections = group is null ? [] : sectionRecords.SectionsForClasses([group.Id]).Where(item => item.TermCode == term!.Code).ToArray();
         var section = sections.FirstOrDefault(item => item.Id == input.SectionId);
         var faculty = section is null ? null : (await accounts.FacultyOptionsAsync(false)).FirstOrDefault(item => item.Id == section.FacultyId);
         var guidance = term is null ? "Select an academic term."

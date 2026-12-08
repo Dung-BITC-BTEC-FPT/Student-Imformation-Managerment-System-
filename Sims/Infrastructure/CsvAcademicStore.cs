@@ -38,9 +38,13 @@ internal sealed class CsvAcademicStore
                 student.AcademicRecord, student.IsActive.ToString()],
             ["Id", "Name", "Email", "BirthDate", "ProgramCode", "AcademicRecord", "IsActive"],
             ["Id", "Name", "Email", "BirthDate", "ProgramCode", "AcademicRecord"]);
-        Courses = new(Path.Combine(directory, "courses.csv"), ["Code", "Title", "ProgramCode", "IsActive"],
-            row => new(row[0], row[1], row[2], bool.Parse(row[3])),
-            course => [course.Code, course.Title, course.ProgramCode, course.IsActive.ToString()]);
+        Courses = new(
+            Path.Combine(directory, "courses.csv"), 
+            ["Code", "Title", "ProgramCode", "IsActive"],
+            row => new(row[0], row[1], row[2], 
+                bool.Parse(row[3])),
+            course => [course.Code, course.Title, 
+                course.ProgramCode, course.IsActive.ToString()]);
         Faculty = new(Path.Combine(directory, "faculty.csv"), ["Id", "Name", "Email", "Gender", "IsActive"],
             row => new(row[0], row[1], row[2], ProfileGenders.Parse(row[3]), bool.Parse(row[4])),
             item => [item.Id, item.Name, item.Email, ProfileGenders.Label(item.Gender), item.IsActive.ToString()]);

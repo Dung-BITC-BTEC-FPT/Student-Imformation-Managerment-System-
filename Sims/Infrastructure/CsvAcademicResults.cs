@@ -1,10 +1,11 @@
 using System.Globalization;
 using Sims.Academics;
+using static Sims.Academics.Pagination;
 using static Sims.Infrastructure.CsvQueries;
 
 namespace Sims.Infrastructure;
 
-internal sealed class CsvAcademicResults(CsvAcademicStore store, CsvAcademicQueries queries, IAcademicRecords records, ISectionRecords sections, TimeProvider clock) : IAcademicResults
+internal sealed class CsvAcademicResults(CsvAcademicStore store, CsvAcademicQueries queries, IStudentDirectory records, ISectionRecords sections, TimeProvider clock) : IAcademicResults
 {
     private CsvTable<AcademicResult> Results => store.Results;
 

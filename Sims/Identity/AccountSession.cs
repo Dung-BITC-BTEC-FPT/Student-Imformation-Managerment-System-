@@ -9,7 +9,7 @@ internal sealed class AllowTemporaryPasswordAttribute : Attribute;
 
 internal sealed class AccountSession(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context, SignInManager<SimsUser> signIn, IFacultyRecords faculty, IAcademicRecords records)
+    public async Task InvokeAsync(HttpContext context, SignInManager<SimsUser> signIn, IFacultyRecords faculty, IStudentDirectory records)
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {

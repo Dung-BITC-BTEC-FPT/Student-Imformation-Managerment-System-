@@ -1,4 +1,5 @@
 using Sims.Academics;
+using static Sims.Academics.Pagination;
 using static Sims.Infrastructure.CsvQueries;
 using static Sims.Academics.ScheduleConflictValidator;
 
@@ -49,21 +50,20 @@ internal sealed class CsvClassRepository(CsvAcademicStore store, CsvAcademicQuer
             .Select(item => new ClassMembership(groups[item.ClassId], item.StartTermCode, item.EndTermCodeExclusive)).ToArray();
     }
 
-    public int ClassSize(Guid id) => CurrentMemberships().Count(item => item.ClassId == id);
-
-    public IReadOnlyDictionary<Guid, int> ClassSizes(IReadOnlySet<Guid> classIds, string? term = null) =>
-        (string.IsNullOrEmpty(term) ? CurrentMemberships() : queries.MembershipsFor(queries.RequireTerm(term)))
-            .Where(item => classIds.Contains(item.ClassId)).GroupBy(item => item.ClassId)
-            .ToDictionary(group => group.Key, group => group.Count());
+    public IReadOnlyDictionary<Guid, int> ClassSizes(IReadOnlyCollection<Guid> classIds, string? term = null)
+    {
+        var selected = classIds as IReadOnlySet<Guid> ?? classIds.ToHashSet();
+        return Memberships(term).Where(item => selected.Contains(item.ClassId))
+            .CountBy(item => item.ClassId).ToDictionary(item => item.Key, item => item.Value);
+    }
 
     public IReadOnlySet<string> StudentsInClasses(IReadOnlySet<Guid> classIds, string? term = null) =>
-        (string.IsNullOrEmpty(term) ? CurrentMemberships() : queries.MembershipsFor(queries.RequireTerm(term))).Where(item => classIds.Contains(item.ClassId))
+        Memberships(term).Where(item => classIds.Contains(item.ClassId))
             .Select(item => item.StudentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public Page<Student> ClassRoster(Guid id, int page, string? query = null, string? term = null)
     {
-        var memberships = string.IsNullOrEmpty(term) ? CurrentMemberships() : queries.MembershipsFor(queries.RequireTerm(term));
-        var ids = memberships.Where(item => item.ClassId == id).Select(item => item.StudentId)
+        var ids = Memberships(term).Where(item => item.ClassId == id).Select(item => item.StudentId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return Paginate(queries.SearchStudents(query).Where(item => ids.Contains(item.Id)), page);
     }
@@ -244,7 +244,9 @@ internal sealed class CsvClassRepository(CsvAcademicStore store, CsvAcademicQuer
             throw new AcademicRuleException("This class conflicts with the student's timetable in an overlapping semester.");
     }
 
-    private IEnumerable<ClassEnrollment> CurrentMemberships() => queries.ReadMemberships().Where(item => item.EndTermCodeExclusive.Length == 0);
+    private IEnumerable<ClassEnrollment> Memberships(string? term) => string.IsNullOrEmpty(term)
+        ? queries.ReadMemberships().Where(item => item.EndTermCodeExclusive.Length == 0)
+        : queries.MembershipsFor(queries.RequireTerm(term));
 
     public void DeleteClass(Guid id)
     {

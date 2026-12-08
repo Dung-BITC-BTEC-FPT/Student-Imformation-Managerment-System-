@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
+using Sims.Application;
 using Sims.Identity;
-using Sims.Infrastructure;
 using Sims.Models;
 
 namespace Sims.Controllers;
@@ -12,7 +12,7 @@ namespace Sims.Controllers;
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class UserAccountsController(AccountAdministration accounts, ImportPreviews previews,
-    UserManager<SimsUser> users, IAcademicRecords records, IFacultyRecords faculty) : Controller
+    UserManager<SimsUser> users, IStudentDirectory records, IFacultyRecords faculty) : Controller
 {
     private static readonly string[] AccountHeader = ["FullName", "Email", "Role", "StudentId", "FacultyId"];
     private static readonly string[] LegacyAccountHeader = ["FullName", "Email", "Role", "StudentId"];

@@ -3,8 +3,13 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace Sims.Infrastructure;
 
-internal sealed class CsvTable<T>(string path, string[] columns, Func<string[], T> decode, Func<T, string[]> encode,
-    string[]? legacyColumns = null, string[]? olderColumns = null)
+internal sealed class CsvTable<T>(
+    string path, 
+    string[] columns, 
+    Func<string[], T> decode, 
+    Func<T, string[]> encode,
+    string[]? legacyColumns = null, 
+    string[]? olderColumns = null)
 {
     internal string Name => Path.GetFileName(path);
 

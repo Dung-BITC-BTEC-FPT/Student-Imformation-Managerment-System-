@@ -10,7 +10,6 @@ namespace Sims.Infrastructure;
 internal sealed class PrivateAssessmentFiles(string directory, long maxBytes)
 {
     internal const long DefaultMaxBytes = 20 * 1024 * 1024;
-    internal const long MaxRequestBytes = 51 * 1024 * 1024;
     internal const string Pdf = "application/pdf";
     internal const string Docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private const long MaxExpandedBytes = 100 * 1024 * 1024;

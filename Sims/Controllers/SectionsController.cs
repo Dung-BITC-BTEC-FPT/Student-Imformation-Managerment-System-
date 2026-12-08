@@ -9,7 +9,7 @@ namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class SectionsController(ITermRecords terms, ISectionRecords sectionRecords, IScheduleRecords scheduling, IAcademicRecords academics,
+public sealed class SectionsController(ITermRecords terms, ISectionRecords sectionRecords, IScheduleRecords scheduling, ICourseRecords academics,
     TimeProvider clock, AccountAdministration accounts, IClassRecords classes, ClassWorkspaceQuery workspace,
     IAcademicResults results) : Controller
 {
@@ -97,7 +97,7 @@ public sealed class SectionsController(ITermRecords terms, ISectionRecords secti
         var faculty = (await accounts.FacultyOptionsAsync(activeOnly: false)).FirstOrDefault(item => item.Id == section.FacultyId);
         ViewData["Faculty"] = await accounts.ActiveFacultyAsync();
         ViewData["Class"] = classes.FindClass(section.ClassId);
-        ViewData["StudentCount"] = classes.ClassSize(section.ClassId);
+        ViewData["StudentCount"] = classes.ClassSizes([section.ClassId]).GetValueOrDefault(section.ClassId);
         ViewData["Teacher"] = faculty?.Name ?? faculty?.Email;
         ViewData["TeacherActive"] = faculty?.IsActive;
         ViewData["Results"] = results.SummaryForSections(new HashSet<Guid> { id });

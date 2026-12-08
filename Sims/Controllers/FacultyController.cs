@@ -2,16 +2,16 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sims.Academics;
+using Sims.Application;
 using Sims.Identity;
-using Sims.Infrastructure;
 using Sims.Models;
 
 namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class FacultyController(AccountAdministration accounts, IFacultyRecords faculty, IAcademicRecords records,
-    ISectionRecords sections, IClassRecords classes, ITermRecords terms, ImportPreviews previews) : Controller
+public sealed class FacultyController(AccountAdministration accounts, IFacultyRecords faculty, ICourseRecords courses,
+    IProgramRecords programs, ISectionRecords sections, IClassRecords classes, ITermRecords terms, BatchImportWorkflow imports) : Controller
 {
     private static readonly string[] Header = ["Id", "Name", "Email", "Gender", "IsActive"];
 
@@ -25,8 +25,8 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
         var people = faculty.Profiles().Concat(linked.Values.Where(item => item.FacultyId is null)
             .Select(item => new FacultyProfile(item.Id, item.FullName ?? "", item.Email, ProfileGender.NotSpecified, item.IsActive)));
         var groups = classes.Classes().ToDictionary(item => item.Id);
-        var courses = records.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
-        var programs = records.Programs().ToDictionary(item => item.Code, item => item.Name, StringComparer.OrdinalIgnoreCase);
+        var courseNames = courses.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
+        var programNames = programs.Programs().ToDictionary(item => item.Code, item => item.Name, StringComparer.OrdinalIgnoreCase);
         var assignments = sections.SectionsForClasses(groups.Keys.ToHashSet())
             .Where(item => string.IsNullOrEmpty(term) || string.Equals(item.TermCode, term, StringComparison.OrdinalIgnoreCase))
             .ToLookup(item => item.FacultyId, StringComparer.OrdinalIgnoreCase);
@@ -38,10 +38,10 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
             && (string.IsNullOrEmpty(course) || assignments[item.Id].Any(section => section.CourseCode == course)))
             .OrderBy(item => item.Id.StartsWith('F') && int.TryParse(item.Id.AsSpan(1), out var sequence) ? sequence : int.MaxValue)
             .ThenBy(item => item.Id).Select(item => new FacultyProfileRow(item, linked.GetValueOrDefault(item.Id),
-                assignments[item.Id].Select(section => courses.GetValueOrDefault(section.CourseCode, section.CourseCode)).Distinct().Order().ToArray(),
+                assignments[item.Id].Select(section => courseNames.GetValueOrDefault(section.CourseCode, section.CourseCode)).Distinct().Order().ToArray(),
                 assignments[item.Id].Select(section => groups[section.ClassId].ProgramCode)
-                    .Select(code => programs.GetValueOrDefault(code, code)).Distinct().Order().ToArray()));
-        return View(new FacultyDirectory(CsvQueries.Paginate(rows, page), q, isActive, gender, course, term, terms.Terms(), courses, unlinked));
+                    .Select(code => programNames.GetValueOrDefault(code, code)).Distinct().Order().ToArray()));
+        return View(new FacultyDirectory(Pagination.Paginate(rows, page), q, isActive, gender, course, term, terms.Terms(), courseNames, unlinked));
     }
 
     [HttpGet]
@@ -65,9 +65,10 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
         var profile = faculty.Find(id);
         if (profile is null) return NotFound();
         var account = (await accounts.FacultyAccountsAsync()).FirstOrDefault(item => item.FacultyId == profile.Id);
+        var courseNames = courses.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
         var teaching = sections.SectionsForClasses(classes.Classes().Select(item => item.Id).ToHashSet())
             .Where(item => item.FacultyId == profile.Id).OrderByDescending(item => item.TermCode)
-            .Select(item => new SectionEntry(item, records.FindCourse(item.CourseCode)?.Title ?? item.CourseCode)).ToArray();
+            .Select(item => new SectionEntry(item, courseNames.GetValueOrDefault(item.CourseCode, item.CourseCode))).ToArray();
         return View(new FacultyDetails(profile, account, teaching));
     }
 
@@ -98,11 +99,8 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
         try
         {
             var parsed = CsvExchange.Parse(file, Header, 100_000, ParseFaculty);
-            var candidates = new ImportBatch<FacultyProfile>(parsed.Id, parsed.Total,
-                parsed.Rows.Select(item => new ImportRow<FacultyProfile>(item.Line, item.Value.Record())).ToArray(), parsed.Issues);
-            var batch = faculty.Import(candidates, commit: false);
-            previews.Set(User.FindFirstValue(ClaimTypes.NameIdentifier)!, batch);
-            return View("Import", new FacultyImportPage(Review(batch, false)));
+            var batch = imports.Preview(User.FindFirstValue(ClaimTypes.NameIdentifier)!, parsed, input => input.Record(), faculty.Import);
+            return View("Import", new FacultyImportPage(BatchReview.From(batch, confirmed: false)));
         }
         catch (AcademicRuleException error)
         {
@@ -114,13 +112,13 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
     [HttpPost]
     public IActionResult Confirm(Guid batchId)
     {
-        var batch = previews.Get<FacultyProfile>(User.FindFirstValue(ClaimTypes.NameIdentifier)!, batchId, consume: true);
+        var batch = imports.Confirm<FacultyProfile>(User.FindFirstValue(ClaimTypes.NameIdentifier)!, batchId, faculty.Import);
         if (batch is null)
         {
             TempData["Error"] = "This preview expired or was already used.";
             return RedirectToAction(nameof(Import));
         }
-        return View("Import", new FacultyImportPage(Review(faculty.Import(batch, commit: true), true)));
+        return View("Import", new FacultyImportPage(BatchReview.From(batch, confirmed: true)));
     }
 
     private async Task<IActionResult> Save(FacultyInput input, bool editing)
@@ -142,9 +140,6 @@ public sealed class FacultyController(AccountAdministration accounts, IFacultyRe
         input.Editing = editing;
         return View("Form", input);
     }
-
-    private static BatchReview Review(ImportBatch<FacultyProfile> batch, bool confirmed) =>
-        new(batch.Id, batch.Total, batch.Rows.Count, batch.Issues, confirmed);
 
     private static FacultyInput ParseFaculty(string[] fields)
     {

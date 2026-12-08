@@ -50,25 +50,45 @@ public sealed record Page<T>(IReadOnlyList<T> Items, int Number, bool HasNext)
 
 public sealed class AcademicRuleException(string message) : Exception(message);
 
-public interface IAcademicRecords
+public interface IStudentDirectory
 {
-    IReadOnlyList<AcademicProgram> Programs();
     Page<Student> FindStudents(string? query, int page, string? program = null, bool? isActive = null, StudentPlacementScope? placement = null,
         ProfileGender? gender = null, IReadOnlySet<string>? classStudentIds = null);
     Page<Student> FindUnlinkedStudents(string? query, int page, IReadOnlySet<string> linkedIds);
     Student? FindStudent(string id);
-    Page<Course> FindCourses(string? query, int page, string? program = null, bool activeOnly = false, bool? isActive = null);
-    Course? FindCourse(string code);
-    AcademicCounts CountRecords();
+    IEnumerable<Student> ExportStudents();
+}
+
+public interface IStudentRecords : IStudentDirectory
+{
     void Register(Student student);
     void UpdateStudent(Student student);
     void DeleteStudent(string id);
-    void SaveProgram(AcademicProgram program, bool editing);
-    void DeleteProgram(string code);
+}
+
+public interface ICourseRecords
+{
+    Page<Course> FindCourses(string? query, int page, string? program = null, bool activeOnly = false, bool? isActive = null);
+    Course? FindCourse(string code);
     void AddCourse(Course course);
     void UpdateCourse(Course course);
     void DeleteCourse(string code);
-    ImportBatch<Student> ProcessStudentBatch(ImportBatch<Student> batch, bool commit);
-    IEnumerable<Student> ExportStudents();
     IEnumerable<Course> ExportCourses();
+}
+
+public interface IProgramRecords
+{
+    IReadOnlyList<AcademicProgram> Programs();
+    void SaveProgram(AcademicProgram program, bool editing);
+    void DeleteProgram(string code);
+}
+
+public interface IStudentImport
+{
+    ImportBatch<Student> ProcessStudentBatch(ImportBatch<Student> batch, bool commit);
+}
+
+public interface IAcademicRecords : IStudentRecords, ICourseRecords, IProgramRecords, IStudentImport
+{
+    AcademicCounts CountRecords();
 }

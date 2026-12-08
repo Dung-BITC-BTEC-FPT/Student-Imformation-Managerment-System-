@@ -1,13 +1,12 @@
 using Sims.Academics;
+using static Sims.Academics.Pagination;
 using static Sims.Infrastructure.CsvQueries;
 using static Sims.Academics.ScheduleConflictValidator;
 
 namespace Sims.Infrastructure;
 
-internal sealed class CsvSectionRepository(CsvAcademicStore store, CsvAcademicQueries queries, IClassRecords classRecords, IAcademicRecords academics) : ISectionRecords
+internal sealed class CsvSectionRepository(CsvAcademicStore store, CsvAcademicQueries queries, IClassRecords classRecords, ICourseRecords academics) : ISectionRecords
 {
-    public int CountSections() => store.Sections.Read().Count();
-
     public bool HasFacultySections(string facultyId) => store.Sections.Read().Any(section => section.FacultyId == facultyId);
 
     public Section? FindSection(Guid id) => queries.ReadSections().FirstOrDefault(section => section.Id == id);
@@ -100,37 +99,19 @@ internal sealed class CsvSectionRepository(CsvAcademicStore store, CsvAcademicQu
     public bool IsEnrolled(Guid sectionId, string studentId) => FindSection(sectionId) is { } section
         && queries.RosterIds(section).Contains(studentId, StringComparer.OrdinalIgnoreCase);
 
-    public (int Sections, int Students) TeachingSummary(string facultyId)
+    public IReadOnlyList<Section> SectionsForClasses(IReadOnlyCollection<Guid> classIds)
     {
-        var sectionsForFaculty = queries.ReadSections().Where(section => section.FacultyId == facultyId).ToArray();
-        var count = sectionsForFaculty.SelectMany(queries.RosterIds).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        return (sectionsForFaculty.Length, count);
+        if (classIds.Count == 0)
+            return [];
+        var selected = classIds as IReadOnlySet<Guid> ?? classIds.ToHashSet();
+        return queries.ReadSections().Where(item => selected.Contains(item.ClassId)).ToArray();
     }
-
-    public IReadOnlyList<Section> ClassSections(Guid id) => queries.ReadSections().Where(item => item.ClassId == id).ToArray();
-
-    public IReadOnlyList<Section> SectionsForClasses(IReadOnlySet<Guid> classIds) =>
-        classIds.Count == 0 ? [] : queries.ReadSections().Where(item => classIds.Contains(item.ClassId)).ToArray();
 
     public IReadOnlyList<StudentClass> FacultyClasses(string facultyId, string? term = null)
     {
         var ids = queries.ReadSections().Where(item => item.FacultyId == facultyId && (term is null || Same(item.TermCode, term)))
             .Select(item => item.ClassId).ToHashSet();
         return classRecords.Classes(term).Where(item => ids.Contains(item.Id)).ToArray();
-    }
-
-    public IReadOnlyList<(string FacultyId, Guid ClassId, string ProgramCode)> FacultyAssignments(IReadOnlySet<string> facultyIds)
-    {
-        if (facultyIds.Count == 0)
-            return [];
-        var assignments = store.Sections.Read().Where(item => facultyIds.Contains(item.FacultyId)).ToArray();
-        if (assignments.Length == 0)
-            return [];
-
-        var programByClass = store.Classes.Read().ToDictionary(item => item.Id, item => item.ProgramCode);
-        return assignments.Select(item => (item.FacultyId, item.ClassId,
-            programByClass.TryGetValue(item.ClassId, out var program) ? program
-                : throw new InvalidDataException($"sections.csv: section {item.Id} references missing class {item.ClassId}."))).ToArray();
     }
 
     public Page<Student> FacultyStudents(string facultyId, Guid? classId, Guid? sectionId, string? query, int page,
@@ -140,21 +121,30 @@ internal sealed class CsvSectionRepository(CsvAcademicStore store, CsvAcademicQu
             && (sectionId is null || item.Id == sectionId) && (termClasses is null || termClasses.Contains(item.ClassId))
             && (term is null || Same(item.TermCode, term)))
             .ToArray();
-        var students = assigned.SelectMany(queries.RosterIds)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var students = queries.RosterIdsForSections(assigned);
         return Paginate(queries.SearchStudents(query).Where(item => students.Contains(item.Id)), page);
     }
 
     public bool CanTeachStudent(string facultyId, string studentId)
-    {
-        return queries.ReadSections().Where(item => item.FacultyId == facultyId)
-            .Any(item => queries.RosterIds(item).Contains(studentId, StringComparer.OrdinalIgnoreCase));
-    }
+        => StudentSections(studentId, queries.ReadSections().Where(item => item.FacultyId == facultyId)).Any();
 
     public Page<SectionEntry> CoursesForStudent(string studentId, int page)
     {
-        var found = Paginate(queries.ReadSections().Where(item => queries.RosterIds(item).Contains(studentId, StringComparer.OrdinalIgnoreCase)), page);
+        var found = Paginate(StudentSections(studentId, queries.ReadSections()), page);
         return new(queries.WithCourseNames(found.Items), found.Number, found.HasNext);
+    }
+
+    private IEnumerable<Section> StudentSections(string studentId, IEnumerable<Section> candidates)
+    {
+        IReadOnlyDictionary<string, HashSet<Guid>>? memberships = null;
+        foreach (var section in candidates)
+        {
+            memberships ??= queries.ClassIdsForStudentByTerm(studentId);
+            if (!memberships.TryGetValue(section.TermCode, out var classIds))
+                throw new AcademicRuleException("The term was not found.");
+            if (classIds.Contains(section.ClassId))
+                yield return section;
+        }
     }
 
     public void DeleteSection(Guid id)

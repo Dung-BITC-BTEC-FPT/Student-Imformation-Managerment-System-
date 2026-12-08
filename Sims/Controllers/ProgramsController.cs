@@ -8,7 +8,7 @@ namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ProgramsController(IAcademicRecords records) : Controller
+public sealed class ProgramsController(IProgramRecords records) : Controller
 {
     [HttpGet]
     public IActionResult Index(string? q)

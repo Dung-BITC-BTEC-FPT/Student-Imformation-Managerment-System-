@@ -4,7 +4,7 @@ using Sims.Models;
 
 namespace Sims.Application;
 
-public sealed class ClassWorkspaceQuery(IAcademicRecords catalog, ITermRecords terms, IClassRecords classes,
+public sealed class ClassWorkspaceQuery(ICourseRecords courses, IProgramRecords programs, ITermRecords terms, IClassRecords classes,
     ISectionRecords sections, IScheduleRecords schedule, AccountAdministration accounts)
 {
     public async Task<IReadOnlyList<ClassWorkspaceSummary>> LoadAsync(IReadOnlyList<StudentClass> groups, string? termCode = null)
@@ -20,17 +20,17 @@ public sealed class ClassWorkspaceQuery(IAcademicRecords catalog, ITermRecords t
         var lessonsBySubject = lessons.ToLookup(item => item.SectionId);
         var teachers = assignments.Length == 0 ? [] : await accounts.FacultyOptionsAsync(activeOnly: false);
         var teachersById = teachers.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var courses = catalog.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
-        var programs = catalog.Programs().ToDictionary(item => item.Code, item => item.Name, StringComparer.OrdinalIgnoreCase);
+        var courseNames = courses.ExportCourses().ToDictionary(item => item.Code, item => item.Title, StringComparer.OrdinalIgnoreCase);
+        var programNames = programs.Programs().ToDictionary(item => item.Code, item => item.Name, StringComparer.OrdinalIgnoreCase);
         var termsByCode = terms.Terms().ToDictionary(item => item.Code, StringComparer.OrdinalIgnoreCase);
 
         return groups.Select(group =>
         {
             var term = termsByCode.GetValueOrDefault(termCode ?? group.StartTermCode);
-            var program = programs.GetValueOrDefault(group.ProgramCode);
+            var program = programNames.GetValueOrDefault(group.ProgramCode);
             var activeTerm = termCode ?? group.StartTermCode;
             var subjects = assignmentsByClass[group.Id].Where(section => section.TermCode == activeTerm).Select(section => new WorkspaceSubject(section,
-                courses.GetValueOrDefault(section.CourseCode, section.CourseCode), teachersById.GetValueOrDefault(section.FacultyId),
+                courseNames.GetValueOrDefault(section.CourseCode, section.CourseCode), teachersById.GetValueOrDefault(section.FacultyId),
                 lessonsBySubject[section.Id].OrderBy(item => ((int)item.Day + 6) % 7).ThenBy(item => item.Start).ToArray()))
                 .OrderBy(item => item.Course, StringComparer.OrdinalIgnoreCase).ToArray();
             var studentCount = students.GetValueOrDefault(group.Id);

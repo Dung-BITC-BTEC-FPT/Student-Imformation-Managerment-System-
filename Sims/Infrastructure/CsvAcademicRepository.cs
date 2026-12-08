@@ -1,4 +1,5 @@
 using Sims.Academics;
+using static Sims.Academics.Pagination;
 using static Sims.Infrastructure.CsvQueries;
 
 namespace Sims.Infrastructure;
