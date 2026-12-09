@@ -84,7 +84,7 @@ public sealed class ExcelStudentDocumentExporter : IStudentDocumentExporter
                 var value = rows[row][column];
                 // Export untrusted fields as literal text, never as spreadsheet formulas.
                 sheet.Cell(row + 2, column + 1).SetValue(value);
-                sheet.Cell(row + 2, column + 1).DataType = XLDataType.Text;
+                // SetValue(string) retains text values rather than evaluating formulas.
             }
 
         var headingRange = sheet.Range(1, 1, 1, headings.Length);
