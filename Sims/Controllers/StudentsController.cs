@@ -70,10 +70,7 @@ public sealed class StudentsController(IAcademicRecords records, AccountAdminist
             try
             {
                 var student = input.ToRecord();
-                if (existing is null)
-                    records.Register(student);
-                else
-                    records.UpdateStudent(student);
+                studentService.Save(student, editing: existing is not null);
                 TempData["Message"] = existing is null ? "Student registered." : "Student record updated.";
                 return RedirectToAction(nameof(Details), new { id = student.Id });
             }
