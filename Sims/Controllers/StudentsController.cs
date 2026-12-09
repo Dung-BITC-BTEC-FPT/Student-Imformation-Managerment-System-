@@ -12,7 +12,7 @@ namespace Sims.Controllers;
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class StudentsController(IAcademicRecords records, AccountAdministration accounts, IClassRecords classes, ISectionRecords sectionRecords,
-    UserManager<SimsUser> users, ITermRecords terms, DashboardWorkQuery work, TimeProvider clock) : Controller
+    UserManager<SimsUser> users, ITermRecords terms, DashboardWorkQuery work, TimeProvider clock, IStudentRecordService studentService) : Controller
 {
     [HttpGet]
     public IActionResult Index(string? q, int page = 1, string? program = null, bool? isActive = null, string? unassignedTerm = null,
