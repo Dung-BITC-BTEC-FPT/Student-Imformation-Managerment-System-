@@ -3,6 +3,11 @@
 <partial name="_DataTransferNavigation" />
 <section class="panel profile" aria-labelledby="export-title">
     <h2 id="export-title">CSV Downloads</h2>
+    <p>For printable student reports (up to 5,000 records) or spreadsheets (up to 25,000 records), use the report buttons below. CSV remains available for full large-data exports.</p>
+    <div class="form-actions section-field">
+        <a asp-action="StudentReport" asp-route-format="pdf" class="button secondary">Student report (PDF)</a>
+        <a asp-action="StudentReport" asp-route-format="excel" class="button secondary">Student report (Excel)</a>
+    </div>
     <div class="form-actions section-field"><a asp-action="ExportStudents" class="button secondary">Export students</a>
         <a asp-controller="Faculty" asp-action="Export" class="button secondary">Export faculty</a>
         <a asp-action="ExportPrograms" class="button secondary">Export academic programs</a>
