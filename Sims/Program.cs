@@ -117,6 +117,7 @@ public static class SimsApplication
         builder.Services.AddSingleton<StudentReportCreator, ExcelStudentReportCreator>();
         builder.Services.AddSingleton<StudentReportCreator, PdfStudentReportCreator>();
         builder.Services.AddScoped<IStudentReportService, StudentReportService>();
+        builder.Services.AddScoped<IStudentRecordService, StudentRecordService>();
 
         var app = builder.Build();
         app.UseExceptionHandler("/Home/Error");
