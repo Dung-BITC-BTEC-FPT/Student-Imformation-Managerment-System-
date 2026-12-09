@@ -1,0 +1,21 @@
+name: Unit 20 report fixes CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore Sims.Tests/Sims.Tests.csproj
+      - name: Build
+        run: dotnet build Sims.Tests/Sims.Tests.csproj --no-restore --configuration Release
+      - name: Run automated tests
+        run: dotnet test Sims.Tests/Sims.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"

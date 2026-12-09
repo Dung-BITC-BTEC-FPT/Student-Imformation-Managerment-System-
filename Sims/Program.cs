@@ -114,6 +114,10 @@ public static class SimsApplication
         builder.Services.AddScoped<Campus2026Seeder>();
         builder.Services.AddSingleton<ImportPreviews>();
         builder.Services.AddSingleton<BatchImportWorkflow>();
+        builder.Services.AddSingleton<StudentReportCreator, ExcelStudentReportCreator>();
+        builder.Services.AddSingleton<StudentReportCreator, PdfStudentReportCreator>();
+        builder.Services.AddScoped<IStudentReportService, StudentReportService>();
+        builder.Services.AddScoped<IStudentRecordService, StudentRecordService>();
 
         var app = builder.Build();
         app.UseExceptionHandler("/Home/Error");

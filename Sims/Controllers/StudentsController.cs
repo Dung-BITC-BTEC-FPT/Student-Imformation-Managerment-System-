@@ -12,7 +12,7 @@ namespace Sims.Controllers;
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class StudentsController(IAcademicRecords records, AccountAdministration accounts, IClassRecords classes, ISectionRecords sectionRecords,
-    UserManager<SimsUser> users, ITermRecords terms, DashboardWorkQuery work, TimeProvider clock) : Controller
+    UserManager<SimsUser> users, ITermRecords terms, DashboardWorkQuery work, TimeProvider clock, IStudentRecordService studentService) : Controller
 {
     [HttpGet]
     public IActionResult Index(string? q, int page = 1, string? program = null, bool? isActive = null, string? unassignedTerm = null,
@@ -70,10 +70,7 @@ public sealed class StudentsController(IAcademicRecords records, AccountAdminist
             try
             {
                 var student = input.ToRecord();
-                if (existing is null)
-                    records.Register(student);
-                else
-                    records.UpdateStudent(student);
+                studentService.Save(student, editing: existing is not null);
                 TempData["Message"] = existing is null ? "Student registered." : "Student record updated.";
                 return RedirectToAction(nameof(Details), new { id = student.Id });
             }
