@@ -18,6 +18,23 @@ public sealed class DataExportController(IAcademicRecords records, IClassRecords
     public IActionResult Index() => View();
 
     [HttpGet]
+    public IActionResult StudentReport(string format)
+    {
+        if (format is not ("pdf" or "excel"))
+            return BadRequest("Supported formats are pdf and excel.");
+        try
+        {
+            var file = reports.Generate(format);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (AcademicRuleException error)
+        {
+            TempData["Error"] = error.Message;
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    [HttpGet]
     public Task ExportStudents(CancellationToken cancellationToken) =>
         CsvExchange.ExportAsync(Response, "students.csv", DataImportController.StudentHeader, records.ExportStudents().Select(student =>
             new[] { student.Id, student.Name, student.Email, ProfileGenders.Label(student.Gender), student.BirthDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
