@@ -11,7 +11,7 @@ namespace Sims.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class DataExportController(IAcademicRecords records, IClassRecords classes) : Controller
+public sealed class DataExportController(IAcademicRecords records, IClassRecords classes, IStudentReportService reports) : Controller
 {
     private static readonly string[] CourseHeader = ["Code", "Title", "ProgramCode", "IsActive"];
     [HttpGet]
